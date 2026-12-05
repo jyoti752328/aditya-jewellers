@@ -79,9 +79,8 @@ footer{background:#35101b;color:#e9c879;text-align:center;padding:22px}
 
     <h3>Member Login</h3>
 
-    <input type="tel" id="loginPhone"
-      placeholder="Mobile Number"
-      maxlength="10">
+    <input type="text" id="loginPhone"
+placeholder="Mobile Number or Admin Email">
 
     <input type="password" id="loginPassword"
       placeholder="Password">
@@ -149,32 +148,48 @@ document.getElementById("registerBtn").onclick = async function () {
   }
 };
 
-// MEMBER LOGIN
+
+ // MEMBER AND ADMIN LOGIN
 document.getElementById("loginBtn").onclick = async function () {
-  const phone = document.getElementById("loginPhone").value.trim();
+  const identifier = document.getElementById("loginPhone").value.trim();
   const password = document.getElementById("loginPassword").value;
 
-  if (!/^[0-9]{10}$/.test(phone) || !password) {
-    alert("Enter mobile number and password.");
+  if (!identifier || !password) {
+    alert("Enter login details.");
     return;
   }
 
-  try {
-    const result = await auth.signInWithEmailAndPassword(
-      phone + "@adityajewellers.in",
-      password
-    );
+  const isAdmin = identifier.toLowerCase() === "jyoti752328@gmail.com";
+  const email = identifier.includes("@")
+    ? identifier.toLowerCase()
+    : identifier + "@adityajewellers.in";
 
-    const userDoc = await db.collection("users").doc(result.user.uid).get();
+  try {
+    const result = await auth.signInWithEmailAndPassword(email, password);
+    const user = result.user;
+
+    if (isAdmin) {
+      if (user.uid !== "XfGHOAvHmgaJiMgZcf989LoMQE22") {
+        await auth.signOut();
+        throw new Error("Admin access denied.");
+      }
+
+      document.getElementById("loginMessage").textContent =
+        "Welcome Admin - Aditya Jewellers";
+      return;
+    }
+
+    const userDoc = await db.collection("users").doc(user.uid).get();
 
     if (!userDoc.exists) {
       throw new Error("Member record not found. Contact Admin.");
     }
 
-    const user = userDoc.data();
+    const member = userDoc.data();
 
     document.getElementById("loginMessage").textContent =
-      "Welcome " + user.name + " | Group: " + (user.groupId || "Not Assigned");
+      "Welcome " + member.name + " | Group: " +
+      (member.groupId || "Not Assigned");
 
   } catch (error) {
     alert(error.message);
