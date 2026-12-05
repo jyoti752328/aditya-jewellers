@@ -1,0 +1,73 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aditya Jewellers</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf7f2;color:#32151c;font-family:Arial,sans-serif}
+header{background:#4b1424;color:#e9c879;padding:25px 15px;text-align:center}
+header h1{margin:5px;font-size:27px;letter-spacing:2px}
+header p{font-size:12px;letter-spacing:3px}
+nav{background:#35101b;padding:13px;text-align:center}
+nav a{color:white;text-decoration:none;margin:0 9px;font-size:13px}
+.hero{text-align:center;padding:55px 15px;background:linear-gradient(135deg,#4b1424,#781f35);color:#f4d58c}
+.hero h2{font-size:30px}
+.hero p{line-height:1.7}
+button{background:#c69b49;color:#35101b;border:0;border-radius:6px;padding:13px 22px;font-weight:bold}
+.section{padding:30px 16px;text-align:center}
+.card{background:white;border:1px solid #eadbbd;border-radius:12px;padding:20px;margin:12px auto;max-width:450px}
+.card h3{color:#8a632b}
+input{width:100%;padding:13px;margin:7px 0;border:1px solid #d8c8ad;border-radius:6px}
+footer{background:#35101b;color:#e9c879;text-align:center;padding:22px}
+.small{font-size:12px;color:#806d62}
+</style>
+</head>
+<body>
+<header>
+<h1>ADITYA JEWELLERS</h1>
+<p>TRUST • TRADITION • ELEGANCE</p>
+</header>
+<nav>
+<a href="#home">Home</a>
+<a href="#collections">Collections</a>
+<a href="#scheme">Scheme</a>
+<a href="#login">Member Login</a>
+</nav>
+<section class="hero" id="home">
+<h2>Elegance That Lasts Forever</h2>
+<p>Discover beautiful jewellery and trusted service<br>at Aditya Jewellers.</p>
+<button onclick="location.href='#collections'">Explore Collection</button>
+</section>
+<section class="section" id="collections">
+<h2>Our Collections</h2>
+<div class="card"><h3>Gold Jewellery</h3><p>Traditional and modern designs</p></div>
+<div class="card"><h3>Diamond Jewellery</h3><p>Elegant designs for special occasions</p></div>
+<div class="card"><h3>Bridal Collection</h3><p>Beautiful jewellery for your celebrations</p></div>
+</section>
+<section class="section" id="scheme">
+<div class="card">
+<h2>Member Account Portal</h2>
+<h3>Lucky Draw Scheme</h3>
+<p>Member account records and published draw results.</p>
+<p class="small">Demo preview. Scheme participation is subject to legal approval and applicable terms.</p>
+</div>
+</section>
+<section class="section" id="login">
+<div class="card">
+<h2>Member Login</h2>
+<p>Secure member access</p>
+<input type="tel" placeholder="Mobile Number" disabled>
+<input type="password" placeholder="Password" disabled>
+<button disabled>Login – Coming Soon</button>
+<p class="small">Secure login will be activated after Firebase setup.</p>
+</div>
+</section>
+<footer>
+<h3>ADITYA JEWELLERS</h3>
+<p>Thank you for visiting us.</p>
+</footer>
+</body>
+</html>
