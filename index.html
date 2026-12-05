@@ -119,6 +119,68 @@ firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
 
+// MEMBER REGISTRATION
+document.getElementById("registerBtn").onclick = async function () {
+  const name = document.getElementById("memberName").value.trim();
+  const phone = document.getElementById("memberPhone").value.trim();
+  const password = document.getElementById("memberPassword").value;
+
+  if (!name || !/^[0-9]{10}$/.test(phone) || password.length < 6) {
+    alert("Enter valid name, 10 digit mobile number and password (minimum 6 characters).");
+    return;
+  }
+
+  const email = phone + "@adityajewellers.in";
+
+  try {
+    const result = await auth.createUserWithEmailAndPassword(email, password);
+
+    await db.collection("users").doc(result.user.uid).set({
+      name: name,
+      phone: phone,
+      role: "member",
+      groupId: "",
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    alert("Registration successful! Please login.");
+  } catch (error) {
+    alert(error.message);
+  }
+};
+
+// MEMBER LOGIN
+document.getElementById("loginBtn").onclick = async function () {
+  const phone = document.getElementById("loginPhone").value.trim();
+  const password = document.getElementById("loginPassword").value;
+
+  if (!/^[0-9]{10}$/.test(phone) || !password) {
+    alert("Enter mobile number and password.");
+    return;
+  }
+
+  try {
+    const result = await auth.signInWithEmailAndPassword(
+      phone + "@adityajewellers.in",
+      password
+    );
+
+    const userDoc = await db.collection("users").doc(result.user.uid).get();
+
+    if (!userDoc.exists) {
+      throw new Error("Member record not found. Contact Admin.");
+    }
+
+    const user = userDoc.data();
+
+    document.getElementById("loginMessage").textContent =
+      "Welcome " + user.name + " | Group: " + (user.groupId || "Not Assigned");
+
+  } catch (error) {
+    alert(error.message);
+  }
+};
+
 console.log("Aditya Jewellers Firebase Connected");
 </script>
 </body>
