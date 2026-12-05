@@ -55,16 +55,45 @@ footer{background:#35101b;color:#e9c879;text-align:center;padding:22px}
 <p class="small">Demo preview. Scheme participation is subject to legal approval and applicable terms.</p>
 </div>
 </section>
+
 <section class="section" id="login">
-<div class="card">
-<h2>Member Login</h2>
-<p>Secure member access</p>
-<input type="tel" placeholder="Mobile Number" disabled>
-<input type="password" placeholder="Password" disabled>
-<button disabled>Login – Coming Soon</button>
-<p class="small">Secure login will be activated after Firebase setup.</p>
-</div>
+  <div class="card">
+    <h2>Member Registration / Login</h2>
+    <p>Aditya Jewellers Member Account</p>
+
+    <input type="text" id="memberName"
+      placeholder="Enter Full Name">
+
+    <input type="tel" id="memberPhone"
+      placeholder="Enter Mobile Number"
+      maxlength="10">
+
+    <input type="password" id="memberPassword"
+      placeholder="Create Password">
+
+    <button type="button" id="registerBtn">
+      Register New Account
+    </button>
+
+    <hr>
+
+    <h3>Member Login</h3>
+
+    <input type="tel" id="loginPhone"
+      placeholder="Mobile Number"
+      maxlength="10">
+
+    <input type="password" id="loginPassword"
+      placeholder="Password">
+
+    <button type="button" id="loginBtn">
+      Login
+    </button>
+
+    <p id="loginMessage" class="small"></p>
+  </div>
 </section>
+
 <footer>
 <h3>ADITYA JEWELLERS</h3>
 <p>Thank you for visiting us.</p>
