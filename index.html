@@ -69,5 +69,28 @@ footer{background:#35101b;color:#e9c879;text-align:center;padding:22px}
 <h3>ADITYA JEWELLERS</h3>
 <p>Thank you for visiting us.</p>
 </footer>
+  
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDGAawp-Mfqkea4YStc0vYKdgWAzuP36xU",
+  authDomain: "aditya-jewellers-3efd1.firebaseapp.com",
+  projectId: "aditya-jewellers-3efd1",
+  storageBucket: "aditya-jewellers-3efd1.firebasestorage.app",
+  messagingSenderId: "298327427017",
+  appId: "1:298327427017:web:c23a2ed05fd5e7e51c0a18"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+console.log("Aditya Jewellers Firebase Connected");
+</script>
 </body>
 </html>
