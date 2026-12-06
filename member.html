@@ -165,6 +165,14 @@ let totalInstallments = 0;
     } else {
       paymentsSnap.forEach(paymentDoc => {
         const p = paymentDoc.data();
+        
+const testReceiptNos = [
+  "AJ-20261206-HCOCPM",
+  "AJ-20261206-ZRNF0W"
+];
+
+if (testReceiptNos.includes(p.receiptNo)) return;
+
         const amount = Number(p.amount) || 0;
         totalPaid += amount;
 totalInstallments++;
@@ -178,13 +186,18 @@ totalInstallments++;
         heading.textContent = "Payment Receipt";
 
         const details = document.createElement("p");
-        details.textContent =
+        
+details.textContent =
   "Receipt: " + (p.receiptNo || "-") +
   " | Member: " + (member.name || "-") +
+  " | Member ID: " + (member.memberId || user.uid) +
+  " | Group: " + (group || "-") +
+  " | Installment: " + totalInstallments + "/20" +
   " | Amount: ₹" + amount +
   " | Date: " + (p.paymentDate || "-") +
   " | Lucky Draw Number: " + lucky +
   " | Transaction ID: " + (p.transactionId || "-");
+
 
         receipt.appendChild(heading);
         receipt.appendChild(details);
