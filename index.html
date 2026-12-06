@@ -187,9 +187,19 @@ document.getElementById("loginBtn").onclick = async function () {
 
     const member = userDoc.data();
 
-    document.getElementById("loginMessage").textContent =
-      "Welcome " + member.name + " | Group: " +
-      (member.groupId || "Not Assigned");
+    let groupName = "Not Assigned";
+
+if (member.groupId) {
+  const groupDoc = await db.collection("groups").doc(member.groupId).get();
+  if (groupDoc.exists) {
+    groupName = groupDoc.data().name || "Unknown Group";
+  }
+}
+
+document.getElementById("loginMessage").textContent =
+  "Welcome " + member.name +
+  " | Group: " + groupName +
+  " | Lucky Number: " + (member.luckyNumber || "Not Assigned");
 
   } catch (error) {
     alert(error.message);
