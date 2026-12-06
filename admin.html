@@ -80,6 +80,27 @@ placeholder="Permanent Lucky Number (e.g. 1)">
 <p class="small">Coupon numbers, recipients and history will be enabled after secure coupon records are configured.</p>
 </div>
 
+<div class="card">
+  <h3>Payment Entry</h3>
+
+  <input id="paymentMobile" type="tel"
+    placeholder="Customer Mobile Number">
+
+  <input id="paymentAmount" type="number"
+    value="3000" placeholder="Payment Amount">
+
+  <input id="paymentDate" type="date">
+
+  <input id="paymentTxn" type="text"
+    placeholder="Transaction ID (Optional)">
+
+  <button onclick="recordPayment()">
+    Save Payment & Generate Receipt
+  </button>
+
+  <p id="paymentStatus" class="status"></p>
+</div>
+
 </div>
 
 </main>
