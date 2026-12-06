@@ -20,6 +20,50 @@ button:disabled{opacity:.5}
 .small{font-size:13px;color:#806d62}
 .status{white-space:pre-wrap;margin-top:12px}
 .hidden{display:none}
+#receiptArea{
+  margin-top:20px;
+}
+
+.receipt{
+  background:#fff;
+  border:2px solid #c69b49;
+  border-radius:12px;
+  padding:22px;
+  color:#35101b;
+  max-width:600px;
+}
+
+.receipt h2{
+  text-align:center;
+  color:#8a632b;
+}
+
+.receipt p{
+  padding:8px;
+  border-bottom:1px solid #eadbbd;
+}
+
+.receipt button{
+  margin-right:8px;
+}
+
+@media print{
+  body *{
+    visibility:hidden;
+  }
+  #receiptArea,#receiptArea *{
+    visibility:visible;
+  }
+  #receiptArea{
+    position:absolute;
+    left:0;
+    top:0;
+    width:100%;
+  }
+  .no-print{
+    display:none!important;
+  }
+}
 </style>
 </head>
 <body>
@@ -99,6 +143,7 @@ placeholder="Permanent Lucky Number (e.g. 1)">
   </button>
 
   <p id="paymentStatus" class="status"></p>
+<div id="receiptArea"></div>
 </div>
 
 </div>
@@ -392,11 +437,38 @@ async function recordPayment() {
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     });
 
-    status.textContent =
-      "Payment saved successfully!\n" +
-      "Member: " + (member.name || "") +
-      "\nAmount: ₹" + amount +
-      "\nReceipt Number: " + receiptNo;
+    
+status.textContent =
+  "Payment saved successfully!\n" +
+  "Member: " + (member.name || "") +
+  "\nAmount: ₹" + amount +
+  "\nReceipt Number: " + receiptNo;
+
+const safe = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;"
+}[ch]));
+
+document.getElementById("receiptArea").innerHTML = `
+  <div class="receipt">
+    <h2>ADITYA JEWELLERS</h2>
+    <h3>PAYMENT RECEIPT</h3>
+    <p><strong>Receipt Number:</strong> ${safe(receiptNo)}</p>
+    <p><strong>Customer Name:</strong> ${safe(member.name || "")}</p>
+    <p><strong>Mobile Number:</strong> ${safe(phone)}</p>
+    <p><strong>Amount Paid:</strong> ₹${safe(amount)}</p>
+    <p><strong>Payment Date:</strong> ${safe(date)}</p>
+    <p><strong>Transaction ID:</strong> ${safe(txnId || "N/A")}</p>
+    <h3>Thank You for Your Payment!</h3>
+    <button class="no-print" onclick="window.print()">
+      Print / Save PDF
+    </button>
+  </div>
+`;
+
 
     document.getElementById("paymentMobile").value = "";
     document.getElementById("paymentAmount").value = "3000";
