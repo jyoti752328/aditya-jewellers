@@ -157,6 +157,7 @@ if (popup && !sessionStorage.getItem("ajWelcomeShown")) {
       .get();
 
     let totalPaid = 0;
+let totalInstallments = 0;
     paymentMessage.textContent = "";
 
     if (paymentsSnap.empty) {
@@ -166,7 +167,7 @@ if (popup && !sessionStorage.getItem("ajWelcomeShown")) {
         const p = paymentDoc.data();
         const amount = Number(p.amount) || 0;
         totalPaid += amount;
-
+totalInstallments++;
         const receipt = document.createElement("div");
         receipt.style.border = "1px solid #d6b76b";
         receipt.style.padding = "12px";
@@ -190,7 +191,7 @@ if (popup && !sessionStorage.getItem("ajWelcomeShown")) {
     }
 
     paidAmount.textContent = "₹" + totalPaid.toLocaleString("en-IN");
-
+document.getElementById("paidCount").textContent = totalInstallments;
   } catch(error) {
     alert("Unable to load account: " + error.message);
   }
