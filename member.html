@@ -179,13 +179,40 @@ totalInstallments++;
 
         const details = document.createElement("p");
         details.textContent =
-          "Receipt: " + (p.receiptNo || "-") +
-          " | Amount: ₹" + amount +
-          " | Date: " + (p.paymentDate || "-") +
-          " | Transaction ID: " + (p.transactionId || "-");
+  "Receipt: " + (p.receiptNo || "-") +
+  " | Member: " + (member.name || "-") +
+  " | Amount: ₹" + amount +
+  " | Date: " + (p.paymentDate || "-") +
+  " | Lucky Draw Number: " + lucky +
+  " | Transaction ID: " + (p.transactionId || "-");
 
         receipt.appendChild(heading);
         receipt.appendChild(details);
+        const printBtn = document.createElement("button");
+printBtn.textContent = "Print / Download PDF";
+printBtn.style.marginTop = "10px";
+
+printBtn.onclick = () => {
+  const w = window.open("", "_blank");
+  if (!w) {
+    alert("Please allow popups to print receipt.");
+    return;
+  }
+  w.document.write(`
+    <html>
+    <head><title>Aditya Jewellers Receipt</title></head>
+    <body style="font-family:Arial;padding:25px;color:#35101b">
+      <h2 style="text-align:center">ADITYA JEWELLERS</h2>
+      <h3>PAYMENT RECEIPT</h3>
+      <p>${details.textContent}</p>
+      <button onclick="window.print()">Print / Save PDF</button>
+    </body>
+    </html>
+  `);
+  w.document.close();
+};
+
+receipt.appendChild(printBtn);
         paymentMessage.appendChild(receipt);
       });
     }
