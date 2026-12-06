@@ -331,6 +331,83 @@ async function assignMember() {
  }
 }
 
+async function recordPayment() {
+  const phone = document.getElementById("paymentMobile").value.trim();
+  const amount = Number(document.getElementById("paymentAmount").value);
+  const date = document.getElementById("paymentDate").value;
+  const txnId = document.getElementById("paymentTxn").value.trim();
+  const status = document.getElementById("paymentStatus");
+
+  if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) {
+    status.textContent = "Admin access required.";
+    return;
+  }
+
+  if (!/^[0-9]{10}$/.test(phone)) {
+    status.textContent = "Enter valid 10 digit mobile number.";
+    return;
+  }
+
+  if (!Number.isFinite(amount) || amount <= 0 || !date) {
+    status.textContent = "Enter valid amount and payment date.";
+    return;
+  }
+
+  status.textContent = "Saving payment...";
+
+  try {
+    const found = await db.collection("users")
+      .where("phone", "==", phone)
+      .limit(2).get();
+
+    if (found.empty) {
+      throw new Error("Member not found.");
+    }
+
+    if (found.size > 1) {
+      throw new Error("Duplicate member mobile number found.");
+    }
+
+    const memberDoc = found.docs[0];
+    const member = memberDoc.data();
+
+    if (member.role !== "member") {
+      throw new Error("This account is not a member.");
+    }
+
+    const paymentRef = db.collection("payments").doc();
+    const receiptNo = "AJ-" +
+      date.replaceAll("-", "") + "-" +
+      paymentRef.id.substring(0, 6).toUpperCase();
+
+    await paymentRef.set({
+      memberUid: memberDoc.id,
+      memberName: member.name || "",
+      phone: phone,
+      amount: amount,
+      paymentDate: date,
+      transactionId: txnId,
+      receiptNo: receiptNo,
+      createdBy: auth.currentUser.uid,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    status.textContent =
+      "Payment saved successfully!\n" +
+      "Member: " + (member.name || "") +
+      "\nAmount: ₹" + amount +
+      "\nReceipt Number: " + receiptNo;
+
+    document.getElementById("paymentMobile").value = "";
+    document.getElementById("paymentAmount").value = "3000";
+    document.getElementById("paymentDate").value = "";
+    document.getElementById("paymentTxn").value = "";
+
+  } catch(error) {
+    status.textContent = "Payment Error: " + error.message;
+  }
+}
+
 async function logout() {
  await auth.signOut();
  window.location.href = "index.html";
