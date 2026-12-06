@@ -145,7 +145,15 @@ placeholder="Permanent Lucky Number (e.g. 1)">
   <p id="paymentStatus" class="status"></p>
 <div id="receiptArea"></div>
 </div>
-
+<div class="card">
+  <h3>Payment History</h3>
+  <input id="historyMobile" type="tel"
+    placeholder="Enter Customer Mobile Number">
+  <button onclick="loadPaymentHistory()">
+    Search Payment History
+  </button>
+  <div id="paymentHistoryList"></div>
+</div>
 </div>
 
 </main>
@@ -477,6 +485,57 @@ document.getElementById("receiptArea").innerHTML = `
 
   } catch(error) {
     status.textContent = "Payment Error: " + error.message;
+  }
+}
+
+async function loadPaymentHistory() {
+  const phone = document.getElementById("historyMobile").value.trim();
+  const list = document.getElementById("paymentHistoryList");
+
+  if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) {
+    list.textContent = "Admin access required.";
+    return;
+  }
+
+  if (!/^[0-9]{10}$/.test(phone)) {
+    list.textContent = "Enter valid 10 digit mobile number.";
+    return;
+  }
+
+  list.textContent = "Loading payment history...";
+
+  try {
+    const result = await db.collection("payments")
+      .where("phone", "==", phone).get();
+
+    if (result.empty) {
+      list.textContent = "No payment records found.";
+      return;
+    }
+
+    const records = result.docs.map(doc => doc.data());
+
+    records.sort((a, b) =>
+      String(b.paymentDate || "").localeCompare(String(a.paymentDate || ""))
+    );
+
+    list.innerHTML = "";
+
+    records.forEach(p => {
+      const item = document.createElement("div");
+      item.className = "item";
+      item.textContent =
+        "Receipt: " + (p.receiptNo || "") +
+        " | Name: " + (p.memberName || "") +
+        " | Amount: ₹" + (p.amount || 0) +
+        " | Date: " + (p.paymentDate || "") +
+        " | Transaction: " + (p.transactionId || "N/A");
+
+      list.appendChild(item);
+    });
+
+  } catch (error) {
+    list.textContent = "Error: " + error.message;
   }
 }
 
