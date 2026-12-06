@@ -66,8 +66,8 @@ footer{background:#35101b;color:#e9c879;text-align:center;padding:20px}
 </div>
 </main>
 
-<div id="popup">
-<div class="popup-card">
+<div id="popu
+class="popup-card">
 <h2>Welcome to Aditya Jewellers!</h2>
 <p id="popupName"></p>
 <p id="popupGroup"></p>
@@ -145,6 +145,49 @@ auth.onAuthStateChanged(async user => {
       document.getElementById("popup").style.display = "flex";
       sessionStorage.setItem("ajWelcomeShown", "yes");
     }
+
+    // Load this member's payment history
+    const paymentMessage = document.getElementById("paymentMessage");
+    const paidAmount = document.getElementById("paidAmount");
+
+    const paymentsSnap = await db.collection("payments")
+      .where("memberUid", "==", user.uid)
+      .get();
+
+    let totalPaid = 0;
+    paymentMessage.textContent = "";
+
+    if (paymentsSnap.empty) {
+      paymentMessage.textContent = "No payment records available yet.";
+    } else {
+      paymentsSnap.forEach(paymentDoc => {
+        const p = paymentDoc.data();
+        const amount = Number(p.amount) || 0;
+        totalPaid += amount;
+
+        const receipt = document.createElement("div");
+        receipt.style.border = "1px solid #d6b76b";
+        receipt.style.padding = "12px";
+        receipt.style.margin = "10px 0";
+        receipt.style.borderRadius = "8px";
+
+        const heading = document.createElement("h4");
+        heading.textContent = "Payment Receipt";
+
+        const details = document.createElement("p");
+        details.textContent =
+          "Receipt: " + (p.receiptNo || "-") +
+          " | Amount: ₹" + amount +
+          " | Date: " + (p.paymentDate || "-") +
+          " | Transaction ID: " + (p.transactionId || "-");
+
+        receipt.appendChild(heading);
+        receipt.appendChild(details);
+        paymentMessage.appendChild(receipt);
+      });
+    }
+
+    paidAmount.textContent = "₹" + totalPaid.toLocaleString("en-IN");
 
   } catch(error) {
     alert("Unable to load account: " + error.message);
