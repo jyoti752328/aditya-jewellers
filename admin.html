@@ -325,11 +325,11 @@ async function assignMember() {
   const memberDoc = found.docs[0];
   const memberRef = db.collection("users").doc(memberDoc.id);
   const groupRef = db.collection("groups").doc(groupId);
-
+const counterRef = db.collection("counters").doc("memberIds");
   await db.runTransaction(async transaction => {
    const memberSnap = await transaction.get(memberRef);
    const groupSnap = await transaction.get(groupRef);
-
+const counterSnap = await transaction.get(counterRef);
    if (!memberSnap.exists) throw new Error("Member profile not found.");
    if (!groupSnap.exists) throw new Error("Selected group not found.");
 
@@ -359,8 +359,12 @@ async function assignMember() {
    if (!sameNumber.empty) {
     throw new Error("This Lucky Number is already used in this group.");
    }
-
+const nextMemberNumber =
+  Number(counterSnap.exists ? counterSnap.data().lastNumber : 0) + 1;
+transaction.set(counterRef, { lastNumber: nextMemberNumber });
+const memberId = "AJ-" + String(nextMemberNumber).padStart(4, "0");
    transaction.update(memberRef, {
+    memberId: memberId,
     groupId: groupId,
     luckyNumber: luckyNumber,
     assignedAt: firebase.firestore.FieldValue.serverTimestamp(),
