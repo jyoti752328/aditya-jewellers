@@ -1,0 +1,177 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aditya Jewellers Admin Dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf7f2;color:#35101b;font-family:Arial,sans-serif}
+header{background:#35101b;color:#e9c879;padding:22px;text-align:center}
+header h2{margin:0}
+main{max-width:850px;margin:25px auto;padding:15px}
+.card{background:white;border:1px solid #eadbbd;border-radius:12px;padding:20px;margin-bottom:18px}
+h3{color:#8a632b;margin-top:0}
+input,select{width:100%;padding:13px;margin:7px 0;border:1px solid #d8c8ad;border-radius:6px;font-size:16px}
+button{background:#c69b49;color:#35101b;border:0;border-radius:6px;padding:13px 20px;font-weight:bold;font-size:15px;margin-top:8px}
+button:disabled{opacity:.5}
+.item{padding:12px;border-bottom:1px solid #eee}
+.small{color:#806d62;font-size:13px}
+#status{white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header>
+<h2>ADITYA JEWELLERS</h2>
+<p>ADMIN DASHBOARD</p>
+</header>
+
+<main>
+<div class="card">
+<h3>Admin Access</h3>
+<p id="adminStatus">Checking Admin Login...</p>
+<button id="logoutBtn" onclick="logout()">Logout</button>
+</div>
+
+<div id="dashboard" style="display:none">
+
+<div class="card">
+<h3>Create New Group</h3>
+<input id="groupName" placeholder="Group Name (e.g. Group A)">
+<input id="capacity" type="number" min="1" max="1000" placeholder="Member Capacity (e.g. 50 or 100)">
+<button onclick="createGroup()">Create Group</button>
+<p class="small">Only Admin can create groups and set capacity.</p>
+</div>
+
+<div class="card">
+<h3>Group Records</h3>
+<div id="groupList">Loading Groups...</div>
+</div>
+
+<div class="card">
+<h3>Monthly Lucky Draw</h3>
+<p>One winner every month. Winner entry will be added after the secure draw-record system is configured.</p>
+</div>
+
+<div class="card">
+<h3>Monthly Coupons</h3>
+<p>Four different members receive one ₹500 coupon each month.</p>
+<p class="small">Coupon issuing will be enabled after member selection and privacy rules are configured.</p>
+</div>
+
+<div class="card">
+<h3>Member Management</h3>
+<p>Add Member, Group Assignment and Permanent Lucky Number will be connected through a secure account-creation service.</p>
+</div>
+
+</div>
+<p id="status"></p>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+apiKey: "AIzaSyDGAawp-Mfqkea4YStc0vYKdgWAzuP36xU",
+authDomain: "aditya-jewellers-3efd1.firebaseapp.com",
+projectId: "aditya-jewellers-3efd1",
+storageBucket: "aditya-jewellers-3efd1.firebasestorage.app",
+messagingSenderId: "298327427017",
+appId: "1:298327427017:web:c23a2ed05fd5e7e51c0a18"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const ADMIN_UID = "XfGHOAvHmgaJiMgZcf989LoMQE22";
+
+auth.onAuthStateChanged(async user => {
+ if (!user) {
+  document.getElementById("adminStatus").textContent =
+   "Please login with Admin account first.";
+  return;
+ }
+ if (user.uid !== ADMIN_UID) {
+  document.getElementById("adminStatus").textContent =
+   "Access Denied. Admin only.";
+  await auth.signOut();
+  return;
+ }
+ document.getElementById("adminStatus").textContent =
+  "Welcome Admin - Aditya Jewellers";
+ document.getElementById("dashboard").style.display = "block";
+ loadGroups();
+});
+
+async function createGroup() {
+ const name = document.getElementById("groupName").value.trim();
+ const capacity = Number(document.getElementById("capacity").value);
+ const status = document.getElementById("status");
+
+ if (!name || !Number.isInteger(capacity) || capacity < 1 || capacity > 1000) {
+  status.textContent = "Enter a group name and capacity from 1 to 1000.";
+  return;
+ }
+
+ try {
+  const existing = await db.collection("groups")
+   .where("name", "==", name).get();
+
+  if (!existing.empty) {
+   status.textContent = "This group name already exists.";
+   return;
+  }
+
+  await db.collection("groups").add({
+   name: name,
+   capacity: capacity,
+   memberCount: 0,
+   createdBy: auth.currentUser.uid,
+   createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  });
+
+  status.textContent = "Group created successfully!";
+  document.getElementById("groupName").value = "";
+  document.getElementById("capacity").value = "";
+  loadGroups();
+ } catch (error) {
+  status.textContent = "Error: " + error.message;
+ }
+}
+
+async function loadGroups() {
+ const list = document.getElementById("groupList");
+ try {
+  const snapshot = await db.collection("groups").get();
+  if (snapshot.empty) {
+   list.textContent = "No groups created yet.";
+   return;
+  }
+  list.innerHTML = "";
+  snapshot.forEach(doc => {
+   const g = doc.data();
+   const item = document.createElement("div");
+   item.className = "item";
+   const heading = document.createElement("strong");
+   heading.textContent = g.name || "Unnamed Group";
+   const detail = document.createElement("div");
+   detail.textContent = "Capacity: " + g.capacity +
+    " | Members: " + (g.memberCount || 0);
+   item.append(heading, detail);
+   list.appendChild(item);
+  });
+ } catch(error) {
+  list.textContent = "Could not load groups: " + error.message;
+ }
+}
+
+async function logout() {
+ await auth.signOut();
+ window.location.href = "index.html";
+}
+</script>
+</body>
+</html>
