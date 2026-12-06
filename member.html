@@ -141,10 +141,12 @@ auth.onAuthStateChanged(async user => {
     document.getElementById("popupLucky").textContent =
       "Permanent Lucky Number: " + lucky;
 
-    if (!sessionStorage.getItem("ajWelcomeShown")) {
-      document.getElementById("popup").style.display = "flex";
-      sessionStorage.setItem("ajWelcomeShown", "yes");
-    }
+    const popup = document.getElementById("popup");
+
+if (popup && !sessionStorage.getItem("ajWelcomeShown")) {
+  popup.style.display = "flex";
+  sessionStorage.setItem("ajWelcomeShown", "yes");
+}
 
     // Load this member's payment history
     const paymentMessage = document.getElementById("paymentMessage");
@@ -195,7 +197,10 @@ auth.onAuthStateChanged(async user => {
 });
 
 function closePopup() {
-  document.getElementById("popup").style.display = "none";
+  const popup = document.getElementById("popup");
+  if (popup) {
+    popup.style.display = "none";
+  }
 }
 
 async function logout() {
