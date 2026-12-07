@@ -176,7 +176,8 @@ document.getElementById("loginBtn").onclick = async function () {
 
       document.getElementById("loginMessage").textContent =
         "Welcome Admin - Aditya Jewellers";
-      return;
+      window.location.href = "admin.html";
+return;
     }
 
     const userDoc = await db.collection("users").doc(user.uid).get();
