@@ -1,34 +1,343 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aditya Jewellers Admin</title><style>
-*{box-sizing:border-box}body{margin:0;background:#faf7f2;color:#35101b;font-family:Arial}header{background:#35101b;color:#e9c879;text-align:center;padding:20px}main{max-width:850px;margin:auto;padding:12px}.card{background:white;border:1px solid #eadbbd;border-radius:12px;padding:17px;margin:14px 0}h3{color:#8a632b}input,select{width:100%;padding:12px;margin:6px 0;border:1px solid #d8c8ad;border-radius:6px;font-size:16px}button{background:#c69b49;color:#35101b;border:0;border-radius:6px;padding:12px 16px;font-weight:bold;margin:5px 3px}.hidden{display:none}.status{white-space:pre-wrap}.item{padding:10px;border-bottom:1px solid #eee}.receipt{border:2px solid #c69b49;padding:18px;margin-top:15px}@media print{body *{visibility:hidden}#receiptArea,#receiptArea *{visibility:visible}#receiptArea{position:absolute;top:0;left:0;width:100%}.no-print{display:none!important}}</style></head><body>
-<header><h2>ADITYA JEWELLERS</h2><p>ADMIN DASHBOARD</p></
-header><main>
-<div class="card"><h3>Admin Access</h3><p id="adminStatus">Checking login…</p><button onclick="logout()">Logout</button></div>
-<div id="dash" class="hidden">
-<div class="card"><h3>Create Group</h3><input id="gname" placeholder="Group name"><input id="cap" type="number" min="1" max="1000" placeholder="Capacity (50 or 100)"><button onclick="createGroup()">Create Group</button><p id="gs" class="status"></p></div>
-<div class="card"><h3>Groups</h3><div id="groups">Loading…</div></div>
-<div class="card"><h3>Assign Registered Member</h3><input id="phone" maxlength="10" placeholder="10-digit mobile"><select id="group"><option value="">Select group</option></select><input id="lucky" type="number" min="1" placeholder="Permanent lucky number"><button onclick="assign()">Assign Member</button><p id="as" class="status"></p></div>
-<div class="card"><h3>Deactivate Member (records retained)</h3><input id="offphone" maxlength="10" placeholder="Member mobile"><button onclick="deactivate()">Deactivate Member</button><p id="offs" class="status"></p></div>
-<div class="card"><h3>Publish Physical Lucky Draw</h3><select id="dg"><option value="">Select group</option></select><input id="dm" type="month"><input id="dn" type="number" min="1" placeholder="Physical draw number"><button onclick="draw()">Publish Winner</button><p id="ds" class="status"></p></div>
-<div class="card"><h3>Publish Four ₹500 Coupons</h3><select id="cg"><option value="">Select group</option></select><input id="cm" type="month"><input id="cn" placeholder="Four different lucky numbers, comma separated"><button onclick="coupons()">Publish Coupons</button><p id="cs" class="status"></p></div>
-<div class="card"><h3>Payment Entry</h3><input id="pp" maxlength="10" placeholder="Member mobile"><input id="amt" type="number" value="3000"><input id="date" type="date"><input id="txn" placeholder="Transaction ID (optional)"><button onclick="payment()">Save Payment & Receipt</button><p id="ps" class="status"></p><div id="receiptArea"></div></div>
-<div class="card"><h3>Payment History</h3><input id="hp" maxlength="10" placeholder="Member mobile"><button onclick="history()">Search</button><div id="hist"></div></div>
-</div></main>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script><script>
-const cfg={apiKey:"AIzaSyDGAawp-Mfqkea4YStc0vYKdgWAzuP36xU",authDomain:"aditya-jewellers-3efd1.firebaseapp.com",projectId:"aditya-jewellers-3efd1",storageBucket:"aditya-jewellers-3efd1.firebasestorage.app",messagingSenderId:"298327427017",appId:"1:298327427017:web:c23a2ed05fd5e7e51c0a18"};firebase.initializeApp(cfg);const auth=firebase.auth(),db=firebase.firestore(),ADMIN="XfGHOAvHmgaJiMgZcf989LoMQE22";let gc=[];
-const $=x=>document.getElementById(x),safe=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-auth.onAuthStateChanged(async u=>{if(!u){$("adminStatus").textContent="Please login as Admin from homepage.";return}if(u.uid!==ADMIN){$("adminStatus").textContent="Admin only.";await auth.signOut();return}$("adminStatus").textContent="Welcome Admin";$("dash").classList.remove("hidden");await loadGroups()});
-async function loadGroups(){try{let q=await db.collection("groups").get();gc=q.docs.map(d=>({id:d.id,...d.data()}));["group","dg","cg"].forEach(id=>$(id).innerHTML='<option value="">Select group</option>');$("groups").innerHTML="";gc.forEach(g=>{let x=document.createElement("div");x.className="item";x.textContent=`${g.name} | ${g.memberCount||0}/${g.capacity}`;$("groups").append(x);["group","dg","cg"].forEach(id=>{let o=document.createElement("option");o.value=g.id;o.textContent=g.name;$(id).append(o)})})}catch(e){$("groups").textContent=e.message}}
-async function createGroup(){try{let name=$("gname").value.trim(),capacity=Number($("cap").value);if(!name||!Number.isInteger(capacity)||capacity<1||capacity>1000)throw Error("Enter group name and capacity 1–1000.");let d=await db.collection("groups").where("name","==",name).limit(1).get();if(!d.empty)throw Error("Group already exists.");await db.collection("groups").add({name,capacity,memberCount:0,createdBy:auth.currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});$("gs").textContent="Group created.";await loadGroups()}catch(e){$
-("gs").textContent=e.message}}
-async function assign(){let phone=$("phone").value.trim(),gid=$("group").value,n=Number($("lucky").value);try{if(!/^\d{10}$/.test(phone)||!gid||!Number.isInteger(n)||n<1)throw Error("Enter valid mobile, group and lucky number.");let q=await db.collection("users").where("phone","==",phone).limit(2).get();if(q.size!==1)throw Error(q.empty?"Member not found.":"Duplicate phone profiles.");let m=q.docs[0],mr=m.ref,gr=db.collection("groups").doc(gid),cr=db.collection("counters").doc("memberIds");let du=await db.collection("users").where("groupId","==",gid).where("luckyNumber","==",n).limit(1).get();if(!du.empty)throw Error("Lucky number already used.");await db.runTransaction(async t=>{let ms=await t.get(mr),gs=await t.get(gr),cs=await t.get(cr);if(!ms.exists||!gs.exists)throw Error("Member or group missing.");let md=ms.data(),gd=gs.data();if(md.role!=="member"||md.status==="inactive"||md.groupId)throw Error("Member is inactive, invalid or already assigned.");let count=Number(gd.memberCount||0);if(count>=Number(gd.capacity||0))throw Error("Group is full.");let next=Number(cs.exists?cs.data().lastNumber:0)+1;t.set(cr,{lastNumber:next});t.update(mr,{memberId:"AJ-"+String(next).padStart(4,"0"),gro
-upId:gid,luckyNumber:n,assignedAt:firebase.firestore.FieldValue.serverTimestamp(),assignedBy:auth.currentUser.uid});t.update(gr,{memberCount:count+1})});$("as").textContent="Member assigned successfully.";await loadGroups()}catch(e){$("as").textContent="Error: "+e.message}}
-async function deactivate(){try{let p=$("offphone").value.trim();if(!/^\d{10}$/.test(p))throw Error("Enter valid 10-digit mobile.");if(!confirm("Deactivate member but retain all payment history?"))return;let q=await db.collection("users").where("phone","==",p).limit(2).get();if(q.size!==1)throw Error("Member not found or duplicate phone.");await q.docs[0].ref.update({status:"inactive",deactivatedAt:firebase.firestore.FieldValue.serverTimestamp(),deactivatedBy:auth.currentUser.uid});$("offs").textContent="Deactivated. Financial records retained."}catch(e){$("offs").textContent=e.message}}
-async function memberByNumber(gid,n){let q=await db.collection("users").where("groupId","==",gid).where("luckyNumber","==",n).limit(2).get();if(q.size!==1)throw Error("Lucky number "+n+" not found uniquely.");let d=q.docs[0],m=d.data();if(m.status==="inactive"||m.role!=="member")throw Error("Member inactive or invalid.");return {uid:d.id,...m}}
-async function draw(){try{let gid=$("dg").value,month=$("dm").value,n=Number($("dn").value);if(!gid||!month||!Number.isInteger(n)||n<1)throw Error("Select group/month and enter draw number.");let m=await memberByNumber(gid,n),g=gc.find(x=>x.id===gid),ref=db.collection("drawwinners").doc(gid+"_"+month);if((await ref.get()).exists)throw Error("Draw already published for this group/month.");await ref.set({groupId:gid,groupName:g.name,month,luckyNumber:n,winnerUid:m.uid,winnerName:m.name||"",memberId:m.memberId||"",phone:m.phone||"",prize:"Gold worth ₹60,000",publishedAt:firebase.firestore.FieldValue.serverTimestamp(),publishedBy:auth.currentUser.uid});$("ds").textContent=`Published ${m.name}, Member ID ${m.memberId||"-"}, Lucky Number ${n}.`}catch(e){$("ds").textContent=e.message}}
-async function coupons(){try{let gid=$("cg").value,month=$("cm").value,ns=$("cn").value.split(",").map(x=>Number(x.trim()));if(!gid||!month||ns.length!==4||ns.some(n=>!Number.isInteger(n)||n<1)||new Set(ns).size!==4)throw Error("Enter group, month and exactly four different positive numbers.");let ms=[];for(let n of ns)ms.push(await 
-memberByNumber(gid,n));let b=db.batch();for(let i=0;i<4;i++){let r=db.collection("coupons").doc(`${gid}_${month}_${i+1}`);if((await r.get()).exists)throw Error("Coupons already published for this group/month.");b.set(r,{groupId:gid,month,couponNo:i+1,luckyNumber:ns[i],memberUid:ms[i].uid,memberName:ms[i].name||"",memberId:ms[i].memberId||"",amount:500,publishedAt:firebase.firestore.FieldValue.serverTimestamp(),publishedBy:auth.currentUser.uid})}await b.commit();$("cs").textContent="Four coupons published: "+ms.map((m,i)=>`${m.name} (#${ns[i]})`).join("; ")}catch(e){$("cs").textContent=e.message}}
-async function payment(){try{let p=$("pp").value.trim(),a=Number($("amt").value),date=$("date").value,txn=$("txn").value.trim();if(!/^\d{10}$/.test(p)||!Number.isFinite(a)||a<=0||!date)throw Error("Enter valid mobile, amount and date.");let q=await db.collection("users").where("phone","==",p).limit(2).get();if(q.size!==1)throw Error("Member missing or duplicate phone.");let m=q.docs[0].data();if(m.role!=="member")throw Error("Not a member.");let r=db.collection("payments").doc(),receipt="AJ-"+date.replaceAll("-","")+"-"+r.id.slice(0,6).toUpperCase();await 
-r.set({memberUid:q.docs[0].id,memberName:m.name||"",phone:p,amount:a,paymentDate:date,transactionId:txn,receiptNo:receipt,createdBy:auth.currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});$("ps").textContent="Payment saved."; $("receiptArea").innerHTML=`<div class="receipt"><h2>ADITYA JEWELLERS</h2><h3>PAYMENT RECEIPT</h3><p>Receipt: ${safe(receipt)}</p><p>Name: ${safe(m.name)}</p><p>Mobile: ${safe(p)}</p><p>Amount: ₹${safe(a)}</p><p>Date: ${safe(date)}</p><p>Transaction: ${safe(txn||"N/A")}</p><button class="no-print" onclick="window.print()">Print / Save PDF</button></div>`}catch(e){$("ps").textContent=e.message}}
-async function history(){try{let p=$("hp").value.trim();if(!/^\d{10}$/.test(p))throw Error("Enter valid mobile.");let q=await db.collection("payments").where("phone","==",p).get();$("hist").innerHTML="";if(q.empty){$("hist").textContent="No payment records.";return}q.docs.map(d=>d.data()).sort((a,b)=>String(b.paymentDate).localeCompare(String(a.paymentDate))).forEach(x=>{let d=document.createElement("div");d.className="item";d.textContent=`${x.receiptNo} | ${x.memberName} | ₹${x.amount} | ${x.paymentDate} | ${x.transactionId||"N/A"}`;$("hist").append(d)})}catch(e){$("hist").textContent=e.message}}
-async function logout(){await auth.signOut();location.href="index.html"}
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aditya Jewellers Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf7f2;color:#35101b;font-family:Arial,sans-serif}
+header{background:#35101b;color:#e9c879;text-align:center;padding:22px}
+main{max-width:850px;margin:20px auto;padding:12px}
+.card{background:#fff;border:1px solid #eadbbd;border-radius:12px;padding:18px;margin:14px 0}
+h3{color:#8a632b;margin-top:0}
+input,select{width:100%;padding:12px;margin:6px 0;border:1px solid #d8c8ad;border-radius:6px;font-size:16px}
+button{background:#c69b49;color:#35101b;border:0;border-radius:6px;padding:12px 16px;font-weight:bold;margin:5px 3px}
+.hidden{display:none}.status{white-space:pre-wrap}.item{padding:10px;border-bottom:1px solid #eee}
+.receipt{border:2px solid #c69b49;padding:18px;margin-top:15px}
+@media print{body *{visibility:hidden}#receiptArea,#receiptArea *{visibility:visible}#receiptArea{position:absolute;top:0;left:0;width:100%}.no-print{display:none!important}}
+</style>
+</head>
+<body>
+<header><h2>ADITYA JEWELLERS</h2><p>ADMIN DASHBOARD</p></header>
+<main>
+  <div class="card">
+    <h3>Admin Access</h3>
+    <p id="adminStatus">Starting Firebase…</p>
+    <button id="logoutBtn" type="button">Logout</button>
+  </div>
+  <div id="dash" class="hidden">
+    <section class="card">
+      <h3>Create Group</h3>
+      <input id="gname" placeholder="Group name">
+      <input id="cap" type="number" min="1" max="1000" placeholder="Capacity (50 or 100)">
+      <button id="createGroupBtn" type="button">Create Group</button><p id="gs" class="status"></p>
+    </section>
+    <section class="card"><h3>Groups</h3><div id="groups">Loading…</div></section>
+    <section class="card">
+      <h3>Assign Registered Member</h3>
+      <input id="phone" maxlength="10" inputmode="numeric" placeholder="10-digit mobile">
+      <select id="group"><option value="">Select group</option></select>
+      <input id="lucky" type="number" min="1" placeholder="Permanent lucky number">
+      <button id="assignBtn" type="button">Assign Member</button><p id="as" class="status"></p>
+    </section>
+    <section class="card">
+      <h3>Deactivate Member (records retained)</h3>
+      <input id="offphone" maxlength="10" inputmode="numeric" placeholder="Member mobile">
+      <button id="deactivateBtn" type="button">Deactivate Member</button><p id="offs" class="status"></p>
+    </section>
+    <section class="card">
+      <h3>Publish Physical Lucky Draw</h3>
+      <select id="dg"><option value="">Select group</option></select>
+      <input id="dm" type="month"><input id="dn" type="number" min="1" placeholder="Physical draw number">
+      <button id="drawBtn" type="button">Publish Winner</button><p id="ds" class="status"></p>
+    </section>
+    <section class="card">
+      <h3>Publish Four ₹500 Coupons</h3>
+      <select id="cg"><option value="">Select group</option></select>
+      <input id="cm" type="month"><input id="cn" placeholder="Four different lucky numbers, comma separated">
+      <button id="couponsBtn" type="button">Publish Coupons</button><p id="cs" class="status"></p>
+    </section>
+    <section class="card">
+      <h3>Payment Entry</h3>
+      <input id="pp" maxlength="10" inputmode="numeric" placeholder="Member mobile">
+      <input id="amt" type="number" value="3000" min="1">
+      <input id="date" type="date"><input id="txn" placeholder="Transaction ID (optional)">
+      <button id="paymentBtn" type="button">Save Payment & Receipt</button>
+      <p id="ps" class="status"></p><div id="receiptArea"></div>
+    </section>
+    <section class="card">
+      <h3>Payment History</h3>
+      <input id="hp" maxlength="10" inputmode="numeric" placeholder="Member mobile">
+      <button id="historyBtn" type="button">Search</button><div id="hist"></div>
+    </section>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+(function () {
+  "use strict";
+  const ADMIN_UID = "XfGHOAvHmgaJiMgZcf989LoMQE22";
+  const firebaseConfig = {
+    apiKey: "AIzaSyDGAawp-Mfqkea4YStc0vYKdgWAzuP36xU",
+    authDomain: "aditya-jewellers-3efd1.firebaseapp.com",
+    projectId: "aditya-jewellers-3efd1",
+    storageBucket: "aditya-jewellers-3efd1.firebasestorage.app",
+    messagingSenderId: "298327427017",
+    appId: "1:298327427017:web:c23a2ed05fd5e7e51c0a18"
+  };
+  const $ = id => document.getElementById(id);
+  const status = (id, message) => { $(id).textContent = message; };
+  let auth, db, groupsCache = [];
+
+  function showError(prefix, error) {
+    console.error(prefix, error);
+    status("adminStatus", prefix + ": " + (error && error.message ? error.message : String(error)));
+  }
+
+  try {
+    if (!window.firebase || !firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    auth = firebase.auth();
+    db = firebase.firestore();
+  } catch (error) {
+    showError("Firebase initialization failed", error);
+    return;
+  }
+
+  auth.onAuthStateChanged(async user => {
+    if (!user) {
+      status("adminStatus", "Not logged in. Open the homepage and sign in with the Admin account first.");
+      $("dash").classList.add("hidden");
+      return;
+    }
+    if (user.uid !== ADMIN_UID) {
+      status("adminStatus", "Access denied: this account is not the Admin account.");
+      $("dash").classList.add("hidden");
+      await auth.signOut();
+      return;
+    }
+    status("adminStatus", "Welcome Admin — signed in successfully.");
+    $("dash").classList.remove("hidden");
+    await loadGroups();
+  }, error => showError("Authentication status error", error));
+
+  async function loadGroups() {
+    try {
+      const snap = await db.collection("groups").get();
+      groupsCache = snap.docs.map(doc => ({id: doc.id, ...doc.data()}));
+      ["group", "dg", "cg"].forEach(id => {
+        $(id).innerHTML = '<option value="">Select group</option>';
+      });
+      $("groups").innerHTML = "";
+      if (!groupsCache.length) $("groups").textContent = "No groups created yet.";
+      groupsCache.forEach(group => {
+        const item = document.createElement("div");
+        item.className = "item";
+        item.textContent = `${group.name || group.id} | ${group.memberCount || 0}/${group.capacity || 0}`;
+        $("groups").appendChild(item);
+        ["group", "dg", "cg"].forEach(id => {
+          const option = document.createElement("option");
+          option.value = group.id;
+          option.textContent = group.name || group.id;
+          $(id).appendChild(option);
+        });
+      });
+    } catch (error) {
+      status("groups", "Could not load groups: " + error.message);
+    }
+  }
+
+  async function createGroup() {
+    try {
+      const name = $("gname").value.trim();
+      const capacity = Number($("cap").value);
+      if (!name || !Number.isInteger(capacity) || capacity < 1 || capacity > 1000)
+        throw new Error("Enter group name and capacity from 1 to 1000.");
+      const duplicate = await db.collection("groups").where("name", "==", name).limit(1).get();
+      if (!duplicate.empty) throw new Error("Group name already exists.");
+      await db.collection("groups").add({
+        name, capacity, memberCount: 0, createdBy: auth.currentUser.uid,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      status("gs", "Group created successfully.");
+      $("gname").value = ""; $("cap").value = "";
+      await loadGroups();
+    } catch (error) { status("gs", error.message); }
+  }
+
+  async function assignMember() {
+    try {
+      const phone = $("phone").value.trim(), groupId = $("group").value;
+      const luckyNumber = Number($("lucky").value);
+      if (!/^\\d{10}$/.test(phone) || !groupId || !Number.isInteger(luckyNumber) || luckyNumber < 1)
+        throw new Error("Enter a valid 10-digit mobile, group and lucky number.");
+      const matches = await db.collection("users").where("phone", "==", phone).limit(2).get();
+      if (matches.size !== 1) throw new Error(matches.empty ? "Member not found. Ask the member to register first." : "Duplicate phone profiles found.");
+      const memberDoc = matches.docs[0], memberRef = memberDoc.ref;
+      const groupRef = db.collection("groups").doc(groupId);
+      const counterRef = db.collection("counters").doc("memberIds");
+      const duplicate = await db.collection("users").where("groupId", "==", groupId).where("luckyNumber", "==", luckyNumber).limit(1).get();
+      if (!duplicate.empty) throw new Error("Lucky number already used in this group.");
+
+      await db.runTransaction(async transaction => {
+        const memberSnap = await transaction.get(memberRef);
+        const groupSnap = await transaction.get(groupRef);
+        const counterSnap = await transaction.get(counterRef);
+        if (!memberSnap.exists || !groupSnap.exists) throw new Error("Member or group record not found.");
+        const member = memberSnap.data(), group = groupSnap.data();
+        if (member.role !== "member" || member.status === "inactive" || member.groupId)
+          throw new Error("Member is inactive, invalid, or already assigned.");
+        const count = Number(group.memberCount || 0), capacity = Number(group.capacity || 0);
+        if (count >= capacity) throw new Error("Group capacity reached.");
+        const next = Number(counterSnap.exists ? counterSnap.data().lastNumber : 0) + 1;
+        transaction.set(counterRef, {lastNumber: next});
+        transaction.update(memberRef, {
+          memberId: "AJ-" + String(next).padStart(4, "0"),
+          groupId, luckyNumber,
+          assignedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          assignedBy: auth.currentUser.uid
+        });
+        transaction.update(groupRef, {memberCount: count + 1});
+      });
+      status("as", "Member assigned successfully.");
+      $("phone").value = ""; $("lucky").value = "";
+      await loadGroups();
+    } catch (error) { status("as", "Assignment error: " + error.message); }
+  }
+
+  async function deactivateMember() {
+    try {
+      const phone = $("offphone").value.trim();
+      if (!/^\\d{10}$/.test(phone)) throw new Error("Enter a valid 10-digit mobile.");
+      if (!confirm("Deactivate this member? Payment and draw history will be retained.")) return;
+      const matches = await db.collection("users").where("phone", "==", phone).limit(2).get();
+      if (matches.size !== 1) throw new Error("Member not found or duplicate phone profiles.");
+      await matches.docs[0].ref.update({
+        status: "inactive",
+        deactivatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        deactivatedBy: auth.currentUser.uid
+      });
+      status("offs", "Member deactivated. Financial records are retained.");
+    } catch (error) { status("offs", error.message); }
+  }
+
+  async function findMember(groupId, luckyNumber) {
+    const matches = await db.collection("users").where("groupId", "==", groupId)
+      .where("luckyNumber", "==", luckyNumber).limit(2).get();
+    if (matches.size !== 1) throw new Error(matches.empty ? "No member found for lucky number " + luckyNumber : "Duplicate lucky numbers found.");
+    const doc = matches.docs[0], member = doc.data();
+    if (member.role !== "member" || member.status === "inactive") throw new Error("Member is inactive or invalid.");
+    return {uid: doc.id, ...member};
+  }
+
+  async function publishDraw() {
+    try {
+      const groupId = $("dg").value, month = $("dm").value, number = Number($("dn").value);
+      if (!groupId || !month || !Number.isInteger(number) || number < 1) throw new Error("Select group, month and physical draw number.");
+      const member = await findMember(groupId, number);
+      const group = groupsCache.find(item => item.id === groupId);
+      const ref = db.collection("drawwinners").doc(groupId + "_" + month);
+      if ((await ref.get()).exists) throw new Error("A draw result is already published for this group and month.");
+      await ref.set({
+        groupId, groupName: group ? group.name : "", month, luckyNumber: number,
+        winnerUid: member.uid, winnerName: member.name || "", memberId: member.memberId || "",
+        phone: member.phone || "", prize: "Gold worth ₹60,000",
+        publishedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        publishedBy: auth.currentUser.uid
+      });
+      status("ds", `Published: ${member.name} | Member ID ${member.memberId || "-"} | Lucky Number ${number}.`);
+    } catch (error) { status("ds", "Draw error: " + error.message); }
+  }
+
+  async function publishCoupons() {
+    try {
+      const groupId = $("cg").value, month = $("cm").value;
+      const numbers = $("cn").value.split(",").map(value => Number(value.trim()));
+      if (!groupId || !month || numbers.length !== 4 || numbers.some(n => !Number.isInteger(n) || n < 1) || new Set(numbers).size !== 4)
+        throw new Error("Enter group, month and exactly four different positive lucky numbers.");
+      const members = [];
+      for (const number of numbers) members.push(await findMember(groupId, number));
+      const refs = [];
+      for (let i = 0; i < 4; i++) {
+        const ref = db.collection("coupons").doc(`${groupId}_${month}_${i + 1}`);
+        if ((await ref.get()).exists) throw new Error("Coupon results already exist for this group and month.");
+        refs.push(ref);
+      }
+      const batch = db.batch();
+      refs.forEach((ref, i) => batch.set(ref, {
+        groupId, month, couponNo: i + 1, luckyNumber: numbers[i],
+        memberUid: members[i].uid, memberName: members[i].name || "",
+        memberId: members[i].memberId || "", amount: 500,
+        publishedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        publishedBy: auth.currentUser.uid
+      }));
+      await batch.commit();
+      status("cs", "Four ₹500 coupons published: " + members.map((m, i) => `${m.name} (#${numbers[i]})`).join("; "));
+    } catch (error) { status("cs", "Coupon error: " + error.message); }
+  }
+
+  async function recordPayment() {
+    try {
+      const phone = $("pp").value.trim(), amount = Number($("amt").value);
+      const date = $("date").value, transactionId = $("txn").value.trim();
+      if (!/^\\d{10}$/.test(phone) || !Number.isFinite(amount) || amount <= 0 || !date)
+        throw new Error("Enter valid mobile, amount and date.");
+      const matches = await db.collection("users").where("phone", "==", phone).limit(2).get();
+      if (matches.size !== 1) throw new Error("Member not found or duplicate phone profiles.");
+      const member = matches.docs[0].data();
+      if (member.role !== "member") throw new Error("This account is not a member.");
+      const ref = db.collection("payments").doc();
+      const receiptNo = "AJ-" + date.replace(/-/g, "") + "-" + ref.id.slice(0, 6).toUpperCase();
+      await ref.set({
+        memberUid: matches.docs[0].id, memberName: member.name || "", phone,
+        amount, paymentDate: date, transactionId, receiptNo,
+        createdBy: auth.currentUser.uid,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      status("ps", "Payment saved successfully.");
+      $("receiptArea").innerHTML = `<div class="receipt"><h2>ADITYA JEWELLERS</h2><h3>PAYMENT RECEIPT</h3>
+        <p>Receipt: ${escapeHtml(receiptNo)}</p><p>Name: ${escapeHtml(member.name || "")}</p>
+        <p>Mobile: ${escapeHtml(phone)}</p><p>Amount: ₹${amount}</p><p>Date: ${escapeHtml(date)}</p>
+        <p>Transaction: ${escapeHtml(transactionId || "N/A")}</p>
+        <button class="no-print" onclick="window.print()">Print / Save PDF</button></div>`;
+    } catch (error) { status("ps", "Payment error: " + error.message); }
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+  }
+
+  async function loadPaymentHistory() {
+    try {
+      const phone = $("hp").value.trim();
+      if (!/^\\d{10}$/.test(phone)) throw new Error("Enter a valid 10-digit mobile.");
+      const query = await db.collection("payments").where("phone", "==", phone).get();
+      const rows = query.docs.map(doc => doc.data()).sort((a, b) => String(b.paymentDate || "").localeCompare(String(a.paymentDate || "")));
+      $("hist").innerHTML = "";
+      if (!rows.length) { $("hist").textContent = "No payment records."; return; }
+      rows.forEach(payment => {
+        const item = document.createElement("div");
+        item.className = "item";
+        item.textContent = `${payment.receiptNo || "-"} | ${payment.memberName || "-"} | ₹${payment.amount || 0} | ${payment.paymentDate || "-"} | ${payment.transactionId || "N/A"}`;
+        $("hist").appendChild(item);
+      });
+    } catch (error) { status("hist", error.message); }
+  }
+
+  $("createGroupBtn").addEventListener("click", createGroup);
+  $("assignBtn").addEventListener("click", assignMember);
+  $("deactivateBtn").addEventListener("click", deactivateMember);
+  $("drawBtn").addEventListener("click", publishDraw);
+  $("couponsBtn").addEventListener("click", publishCoupons);
+  $("paymentBtn").addEventListener("click", recordPayment);
+  $("historyBtn").addEventListener("click", loadPaymentHistory);
+  $("logoutBtn").addEventListener("click", async () => {
+    try { await auth.signOut(); location.href = "index.html"; }
+    catch (error) { showError("Logout failed", error); }
+  });
+})();
+</script>
+</body>
+</html>
