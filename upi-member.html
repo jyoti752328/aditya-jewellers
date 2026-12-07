@@ -5,6 +5,7 @@
 <section class="card"><h3>Pay ₹3,000 using UPI</h3><p class="small">Tap to open a compatible UPI app. Confirm payee and amount in the app. After paying, return and enter the UPI transaction reference / UTR.</p><button id="payBtn" disabled>Open UPI App — Pay ₹3,000</button><input id="utr" maxlength="80" placeholder="UPI Transaction ID / UTR"><button id="submitBtn" disabled>Submit for Admin Approval</button><p id="result" class="status"></p></section>
 <section class="card"><h3>Payment status</h3><p class="small">Pending requests are approved only after Admin confirms the actual bank credit.</p><div id="myRequests">Loading…</div></section></main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script>
 const firebaseConfig={apiKey:"AIzaSyDGAawp-Mfqkea4YStc0vYKdgWAzuP36xU",authDomain:"aditya-jewellers-3efd1.firebaseapp.com",projectId:"aditya-jewellers-3efd1",storageBucket:"aditya-jewellers-3efd1.firebasestorage.app",messagingSenderId:"298327427017",appId:"1:298327427017:web:c23a2ed05fd5e7e51c0a18"};
 if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore(),UPI_ID="9999773096@ptyes", $=id=>document.getElementById(id);let member=null;
