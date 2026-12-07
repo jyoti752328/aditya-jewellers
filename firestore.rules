@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.uid == 'XfGHOAvHmgaJiMgZcf989LoMQE22'; }
+    function isMemberOf(groupId) {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(groupId));
+    }
+
+    match /users/{uid} {
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == 'member'
+        && request.resource.data.status == 'active'
+        && request.resource.data.phone is string
+        && request.resource.data.phone.matches('^[0-9]{10}$')
+        && request.resource.data.name is string
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.keys().hasOnly(['name','phone','role','status','createdAt']);
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow update, delete: if isAdmin();
+
+      match /memberships/{membershipId} {
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow create, update: if isAdmin()
+          && request.resource.data.groupId == membershipId
+          && request.resource.data.shares is int
+          && request.resource.data.shares >= 1
+          && request.resource.data.shares <= 100
+          && request.resource.data.luckyNumbers is list
+          && request.resource.data.luckyNumbers.size() == request.resource.data.shares
+          && request.resource.data.status in ['active','inactive'];
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /groups/{groupId} {
+      allow read: if isAdmin() || isMemberOf(groupId);
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.memberUid == request.auth.uid);
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /paymentRequests/{requestId} {
+      allow create: if signedIn()
+        && request.resource.data.memberUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.amount is number
+        && request.resource.data.shares is int
+        && request.resource.data.amount == request.resource.data.shares * 3000
+        && request.resource.data.groupId is string
+        && isMemberOf(request.resource.data.groupId)
+        && request.resource.data.transactionId is string
+        && request.resource.data.transactionId.size() >= 6
+        && request.resource.data.keys().hasOnly(['memberUid','memberName','phone','groupId','groupName','shares','amount','transactionId','paymentDate','status','createdAt']);
+      allow read: if isAdmin() || (signedIn() && resource.data.memberUid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    match /drawwinners/{drawId} {
+      allow read: if isAdmin() || isMemberOf(resource.data.groupId);
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /coupons/{couponId} {
+      allow read: if isAdmin() || isMemberOf(resource.data.groupId);
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /counters/{counterId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
