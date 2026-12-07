@@ -7,6 +7,12 @@
 <div id="dash" class="hidden">
 <section class="card"><h3>Create Group</h3><input id="gname" placeholder="Group name"><input id="cap" type="number" min="1" max="1000" placeholder="Capacity (50 or 100)"><button id="createGroupBtn">Create Group</button><p id="gs" class="status"></p></section>
 <section class="card"><h3>Groups</h3><div id="groups">Loading…</div></section>
+  <section class="card">
+<h3>Members List</h3>
+<input id="memberSearch" placeholder="Search name, mobile or Member ID">
+<button id="loadMembersBtn">Load Members</button>
+<div id="memberList">Click Load Members</div>
+  </section>
 <section class="card"><h3>Assign Registered Member</h3><input id="phone" maxlength="10" inputmode="numeric" placeholder="10-digit mobile"><select id="group"><option value="">Select group</option></select><input id="lucky" type="number" min="1" placeholder="Permanent lucky number"><button id="assignBtn">Assign Member</button><p id="as" class="status"></p></section>
 <section class="card"><h3>Deactivate Member (records retained)</h3><input id="offphone" maxlength="10" inputmode="numeric" placeholder="Member mobile"><button id="deactivateBtn">Deactivate Member</button><p id="offs" class="status"></p></section>
 <section class="card"><h3>Publish Physical Lucky Draw</h3><select id="dg"><option value="">Select group</option></select><input id="dm" type="month"><input id="dn" type="number" min="1" placeholder="Physical draw number"><button id="drawBtn">Publish Winner</button><p id="ds" class="status"></p></section>
@@ -33,6 +39,40 @@ async function publishDraw(){try{const groupId=$("dg").value,month=$("dm").value
 async function publishCoupons(){try{const groupId=$("cg").value,month=$("cm").value,ns=$("cn").value.split(",").map(x=>Number(x.trim()));if(!groupId||!month||ns.length!==4||ns.some(n=>!Number.isInteger(n)||n<1)||new Set(ns).size!==4)throw Error("Enter group, month and exactly four different positive lucky numbers.");const ms=[];for(const n of ns)ms.push(await findMember(groupId,n));const refs=[];for(let i=0;i<4;i++){const r=db.collection("coupons").doc(`${groupId}_${month}_${i+1}`);if((await r.get()).exists)throw Error("Coupon results already exist for this group and month.");refs.push(r);}const b=db.batch();refs.forEach((r,i)=>b.set(r,{groupId,month,couponNo:i+1,luckyNumber:ns[i],memberUid:ms[i].uid,memberName:ms[i].name||"",memberId:ms[i].memberId||"",amount:500,publishedAt:firebase.firestore.FieldValue.serverTimestamp(),publishedBy:auth.currentUser.uid}));await b.commit();say("cs","Four ₹500 coupons published: "+ms.map((m,i)=>`${m.name} (#${ns[i]})`).join("; "));}catch(e){say("cs","Coupon error: "+e.message);}}
 async function recordPayment(){try{const phone=$("pp").value.trim(),amount=Number($("amt").value),date=$("date").value,transactionId=$("txn").value.trim(),isTest=$("isTest").checked;if(!/^\d{10}$/.test(phone)||!Number.isFinite(amount)||amount<=0||!date)throw Error("Enter valid mobile, amount and date.");if(isTest&&!confirm("Save as TEST PAYMENT? It will not count in the member's real installments or total."))return;const s=await db.collection("users").where("phone","==",phone).limit(2).get();if(s.size!==1)throw Error("Member not found or duplicate phone profiles.");const m=s.docs[0].data();if(m.role!=="member")throw Error("This account is not a member.");const ref=db.collection("payments").doc(),receiptNo="AJ-"+date.replace(/-/g,"")+"-"+ref.id.slice(0,6).toUpperCase();await ref.set({memberUid:s.docs[0].id,memberName:m.name||"",phone,amount,paymentDate:date,transactionId,receiptNo,isTest,createdBy:auth.currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});say("ps",isTest?"TEST PAYMENT saved separately. It will not count as an installment.":"Payment saved successfully.");$("receiptArea").innerHTML=`<div class="receipt"><h2>ADITYA JEWELLERS</h2><h3>${isTest?"TEST PAYMENT RECEIPT":"PAYMENT RECEIPT"}</h3><p>Receipt: ${esc(receiptNo)}</p><p>Name: ${esc(m.name||"")}</p><p>Mobile: ${esc(phone)}</p><p>Amount: ₹${amount}</p><p>Date: ${esc(date)}</p><p>Transaction: ${esc(transactionId||"N/A")}</p>${isTest?"<strong>TEST ONLY — NOT A REAL INSTALLMENT</strong>":""}<button class="no-print" onclick="window.print()">Print / Save PDF</button></div>`;$("isTest").checked=false;}catch(e){say("ps","Payment error: "+e.message);}}
 async function loadPaymentHistory(){try{const phone=$("hp").value.trim();if(!/^\d{10}$/.test(phone))throw Error("Enter a valid 10-digit mobile.");const s=await db.collection("payments").where("phone","==",phone).get(),rows=s.docs.map(d=>d.data()).sort((a,b)=>String(b.paymentDate||"").localeCompare(String(a.paymentDate||"")));$("hist").innerHTML="";if(!rows.length){$("hist").textContent="No payment records.";return;}rows.forEach(p=>{const d=document.createElement("div");d.className="item";d.textContent=`${p.isTest?"[TEST] ":""}${p.receiptNo||"-"} | ${p.memberName||"-"} | ₹${p.amount||0} | ${p.paymentDate||"-"} | ${p.transactionId||"N/A"}`;$("hist").append(d);});}catch(e){say("hist",e.message);}}
+  async function loadMembers(){
+try{
+const box=$("memberList");
+box.textContent="Loading members...";
+const search=$("memberSearch").value.trim().toLowerCase();
+const snap=await db.collection("users").get();
+const members=snap.docs.map(d=>({uid:d.id,...d.data()}))
+.filter(m=>m.role==="member")
+.filter(m=>{
+const group=groupsCache.find(g=>g.id===m.groupId);
+const text=[m.name,m.phone,m.memberId,group?.name,m.luckyNumber].join(" ").toLowerCase();
+return !search||text.includes(search);
+});
+if(!members.length){
+box.textContent="No members found.";
+return;
+}
+box.innerHTML=members.map(m=>{
+const group=groupsCache.find(g=>g.id===m.groupId);
+return `<div class="item">
+<b>${esc(m.name||"Name not available")}</b><br>
+Mobile: ${esc(m.phone||"-")}<br>
+Member ID: ${esc(m.memberId||"Not assigned")}<br>
+Group: ${esc(group?.name||"Not assigned")}<br>
+Lucky Number: ${esc(m.luckyNumber??"-")}<br>
+Status: ${esc(m.status||"active")}
+</div>`;
+}).join("");
+}catch(e){
+$("memberList").textContent="Error: "+e.message;
+}
+}
+$("loadMembersBtn").onclick=loadMembers;
+$("memberSearch").addEventListener("input",loadMembers);
 $("createGroupBtn").onclick=createGroup;$("assignBtn").onclick=assignMember;$("deactivateBtn").onclick=deactivateMember;$("drawBtn").onclick=publishDraw;$("couponsBtn").onclick=publishCoupons;$("paymentBtn").onclick=recordPayment;$("historyBtn").onclick=loadPaymentHistory;$("logoutBtn").onclick=async()=>{try{await auth.signOut();location.href="index.html";}catch(e){say("adminStatus","Logout failed: "+e.message);}};
 })();
 </script></body></html>
