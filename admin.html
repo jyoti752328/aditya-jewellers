@@ -246,14 +246,16 @@ async function createGroup() {
 async function loadGroups() {
  const list = document.getElementById("groupList");
  const select = document.getElementById("memberGroup");
-
+const drawSelect = document.getElementById("drawGroup");
+const couponSelect = document.getElementById("couponGroup");
  try {
   const snapshot = await db.collection("groups").get();
   groupsCache = [];
 
   list.innerHTML = "";
   select.innerHTML = '<option value="">Select Group</option>';
-
+drawSelect.innerHTML = '<option value="">Select Group</option>';
+couponSelect.innerHTML = '<option value="">Select Group</option>';
   if (snapshot.empty) {
    list.textContent = "No groups created yet.";
    return;
@@ -281,6 +283,15 @@ async function loadGroups() {
    option.textContent = g.name + " (" +
     (g.memberCount || 0) + "/" + g.capacity + ")";
    select.appendChild(option);
+    const drawOption = document.createElement("option");
+drawOption.value = doc.id;
+drawOption.textContent = g.name;
+drawSelect.appendChild(drawOption);
+
+const couponOption = document.createElement("option");
+couponOption.value = doc.id;
+couponOption.textContent = g.name;
+couponSelect.appendChild(couponOption);
   });
 
  } catch(error) {
@@ -547,7 +558,298 @@ async function logout() {
  await auth.signOut();
  window.location.href = "index.html";
 }
+  let drawMemberFound = null;
+let couponMembersFound = [];
+
+function showMember(member) {
+  return "Name: " + (member.name || "") +
+    "\nMember ID: " + (member.memberId || "") +
+    "\nMobile: " + (member.phone || "") +
+    "\nLucky Number: " + member.luckyNumber;
+}
+
+async function lookupDrawMember() {
+  const groupId = document.getElementById("drawGroup").value;
+  const number = Number(document.getElementById("drawLuckyNumber").value);
+  const month = document.getElementById("drawMonth").value;
+  const details = document.getElementById("drawMemberDetails");
+  const btn = document.getElementById("publishDrawBtn");
+
+  drawMemberFound = null;
+  btn.disabled = true;
+
+  if (!groupId || !month || !Number.isInteger(number) || number < 1) {
+    details.textContent = "Select Group, Month and enter Lucky Number.";
+    return;
+  }
+
+  try {
+    const result = await db.collection("users")
+      .where("groupId", "==", groupId)
+      .where("luckyNumber", "==", number)
+      .limit(2).get();
+
+    if (result.size !== 1) {
+      details.textContent = "Member not found or duplicate Lucky Number.";
+      return;
+    }
+
+    const doc = result.docs[0];
+    drawMemberFound = { uid: doc.id, ...doc.data() };
+    details.textContent = showMember(drawMemberFound);
+    btn.disabled = false;
+
+  } catch (error) {
+    details.textContent = "Error: " + error.message;
+  }
+}
+
+async function publishDraw() {
+  const groupId = document.getElementById("drawGroup").value;
+  const month = document.getElementById("drawMonth").value;
+  const status = document.getElementById("drawStatus");
+  const btn = document.getElementById("publishDrawBtn");
+
+  if (!drawMemberFound || !groupId || !month) return;
+
+  btn.disabled = true;
+
+  try {
+    const group = groupsCache.find(g => g.id === groupId);
+    if (group && Number(group.capacity) === 50) {
+  const previousDraws = await db.collection("drawwinners")
+    .where("groupId", "==", groupId)
+    .get();
+
+  const previousMonths = previousDraws.docs
+    .map(doc => doc.data().month)
+    .filter(m => m && m < month)
+    .sort();
+
+  if (previousMonths.length > 0) {
+    const lastMonth = previousMonths[previousMonths.length - 1];
+    const lastDate = new Date(lastMonth + "-01T00:00:00");
+    const currentDate = new Date(month + "-01T00:00:00");
+
+    const monthGap =
+      (currentDate.getFullYear() - lastDate.getFullYear()) * 12 +
+      currentDate.getMonth() - lastDate.getMonth();
+
+    if (monthGap < 2) {
+      throw new Error("50-member group draw is allowed only after 2 months.");
+    }
+  }
+    }
+    const ref = db.collection("drawwinners").doc(groupId + "_" + month);
+
+    await db.runTransaction(async transaction => {
+      const existing = await transaction.get(ref);
+      if (existing.exists) {
+        throw new Error("This month's draw is already published.");
+      }
+
+      transaction.set(ref, {
+        groupId: groupId,
+        groupName: group ? group.name : "",
+        month: month,
+        memberUid: drawMemberFound.uid,
+        memberName: drawMemberFound.name || "",
+        memberId: drawMemberFound.memberId || "",
+        phone: drawMemberFound.phone || "",
+        luckyNumber: drawMemberFound.luckyNumber,
+        prizeAmount: 60000,
+        prizeDescription: "Gold worth ₹60,000",
+        createdBy: auth.currentUser.uid,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    });
+
+    status.textContent = "Lucky Draw published successfully!";
+    document.getElementById("drawMemberDetails").textContent = "";
+    drawMemberFound = null;
+
+  } catch (error) {
+    status.textContent = "Error: " + error.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+  function setupCouponInputs() {
+  const box = document.getElementById("couponInputs");
+  box.innerHTML = "";
+
+  for (let i = 1; i <= 4; i++) {
+    box.innerHTML += `
+      <input type="number" min="1"
+        id="couponLucky${i}"
+        placeholder="Coupon ${i} Lucky Number">
+    `;
+  }
+}
+
+async function lookupCoupons() {
+  const groupId = document.getElementById("couponGroup").value;
+  const month = document.getElementById("couponMonth").value;
+  const details = document.getElementById("couponMemberDetails");
+  const btn = document.getElementById("publishCouponsBtn");
+
+  couponMembersFound = [];
+  btn.disabled = true;
+
+  if (!groupId || !month) {
+    details.textContent = "Select Group and Month.";
+    return;
+  }
+
+  try {
+    const numbers = [1, 2, 3, 4].map(i =>
+      Number(document.getElementById("couponLucky" + i).value)
+    );
+
+    if (numbers.some(n => !Number.isInteger(n) || n < 1)) {
+      details.textContent = "Enter all four Lucky Numbers.";
+      return;
+    }
+
+    if (new Set(numbers).size !== 4) {
+      details.textContent = "All four Lucky Numbers must be different.";
+      return;
+    }
+
+    for (const number of numbers) {
+      const result = await db.collection("users")
+        .where("groupId", "==", groupId)
+        .where("luckyNumber", "==", number)
+        .limit(2).get();
+
+      if (result.size !== 1) {
+        throw new Error("Lucky Number " + number + " member not found.");
+      }
+
+      const doc = result.docs[0];
+      couponMembersFound.push({ uid: doc.id, ...doc.data() });
+    }
+
+    details.textContent = couponMembersFound.map(showMember).join("\n\n");
+    btn.disabled = false;
+
+  } catch (error) {
+    couponMembersFound = [];
+    details.textContent = "Error: " + error.message;
+  }
+}
+
+async function publishCoupons() {
+  const groupId = document.getElementById("couponGroup").value;
+  const month = document.getElementById("couponMonth").value;
+  const status = document.getElementById("couponStatus");
+  const btn = document.getElementById("publishCouponsBtn");
+
+  if (couponMembersFound.length !== 4) return;
+
+  btn.disabled = true;
+
+  try {
+    const group = groupsCache.find(g => g.id === groupId);
+if (group && Number(group.capacity) === 50) {
+  const previousCoupons = await db.collection("coupons")
+    .where("groupId", "==", groupId)
+    .get();
+
+  const previousMonths = previousCoupons.docs
+    .map(doc => doc.data().month)
+    .filter(m => m && m < month)
+    .sort();
+
+  if (previousMonths.length > 0) {
+    const lastMonth = previousMonths[previousMonths.length - 1];
+    const lastDate = new Date(lastMonth + "-01T00:00:00");
+    const currentDate = new Date(month + "-01T00:00:00");
+
+    const monthGap =
+      (currentDate.getFullYear() - lastDate.getFullYear()) * 12 +
+      currentDate.getMonth() - lastDate.getMonth();
+
+    if (monthGap < 2) {
+      throw new Error("50-member group coupons are allowed only after 2 months.");
+    }
+  }
+}
+    const refs = [1, 2, 3, 4].map(i =>
+      db.collection("coupons").doc(groupId + "_" + month + "_" + i)
+    );
+
+    await db.runTransaction(async transaction => {
+      for (const ref of refs) {
+        const existing = await transaction.get(ref);
+        if (existing.exists) {
+          throw new Error("Coupons for this group and month are already published.");
+        }
+      }
+
+      refs.forEach((ref, index) => {
+        const member = couponMembersFound[index];
+
+        transaction.set(ref, {
+          groupId: groupId,
+          groupName: group ? group.name : "",
+          month: month,
+          couponNumber: index + 1,
+          memberUid: member.uid,
+          memberName: member.name || "",
+          memberId: member.memberId || "",
+          phone: member.phone || "",
+          luckyNumber: member.luckyNumber,
+          amount: 500,
+          createdBy: auth.currentUser.uid,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      });
+    });
+
+    status.textContent = "All 4 coupons published successfully!";
+    couponMembersFound = [];
+    document.getElementById("couponMemberDetails").textContent = "";
+
+  } catch (error) {
+    status.textContent = "Error: " + error.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+setupCouponInputs();
 </script>
 
+  <div class="card">
+  <h3>Monthly Lucky Draw</h3>
+  <select id="drawGroup">
+    <option value="">Select Group</option>
+  </select>
+  <input id="drawMonth" type="month">
+  <input id="drawLuckyNumber" type="number" min="1"
+    placeholder="Enter Winner Lucky Number">
+  <button onclick="lookupDrawMember()">Find Member</button>
+  <div id="drawMemberDetails" class="status"></div>
+  <button id="publishDrawBtn" onclick="publishDraw()" disabled>
+    Publish Lucky Draw
+  </button>
+  <p id="drawStatus" class="status"></p>
+</div>
+
+<div class="card">
+  <h3>Monthly Coupons — ₹500 Each</h3>
+  <select id="couponGroup">
+    <option value="">Select Group</option>
+  </select>
+  <input id="couponMonth" type="month">
+  <div id="couponInputs"></div>
+  <button onclick="lookupCoupons()">Find All 4 Members</button>
+  <div id="couponMemberDetails" class="status"></div>
+  <button id="publishCouponsBtn" onclick="publishCoupons()" disabled>
+    Publish 4 Coupons
+  </button>
+  <p id="couponStatus" class="status"></p>
+</div>
 </body>
 </html>
