@@ -171,7 +171,7 @@ button{background:#c69b49;color:#35101b;border:0;border-radius:6px;padding:12px 
     try {
       const phone = $("phone").value.trim(), groupId = $("group").value;
       const luckyNumber = Number($("lucky").value);
-      if (!/^\\d{10}$/.test(phone) || !groupId || !Number.isInteger(luckyNumber) || luckyNumber < 1)
+      if (!/^\d{10}$/.test(phone) || !groupId || !Number.isInteger(luckyNumber) || luckyNumber < 1)
         throw new Error("Enter a valid 10-digit mobile, group and lucky number.");
       const matches = await db.collection("users").where("phone", "==", phone).limit(2).get();
       if (matches.size !== 1) throw new Error(matches.empty ? "Member not found. Ask the member to register first." : "Duplicate phone profiles found.");
@@ -210,7 +210,7 @@ button{background:#c69b49;color:#35101b;border:0;border-radius:6px;padding:12px 
   async function deactivateMember() {
     try {
       const phone = $("offphone").value.trim();
-      if (!/^\\d{10}$/.test(phone)) throw new Error("Enter a valid 10-digit mobile.");
+      if (!/^\d{10}$/.test(phone)) throw new Error("Enter a valid 10-digit mobile.");
       if (!confirm("Deactivate this member? Payment and draw history will be retained.")) return;
       const matches = await db.collection("users").where("phone", "==", phone).limit(2).get();
       if (matches.size !== 1) throw new Error("Member not found or duplicate phone profiles.");
@@ -282,7 +282,7 @@ button{background:#c69b49;color:#35101b;border:0;border-radius:6px;padding:12px 
     try {
       const phone = $("pp").value.trim(), amount = Number($("amt").value);
       const date = $("date").value, transactionId = $("txn").value.trim();
-      if (!/^\\d{10}$/.test(phone) || !Number.isFinite(amount) || amount <= 0 || !date)
+      if (!/^\d{10}$/.test(phone) || !Number.isFinite(amount) || amount <= 0 || !date)
         throw new Error("Enter valid mobile, amount and date.");
       const matches = await db.collection("users").where("phone", "==", phone).limit(2).get();
       if (matches.size !== 1) throw new Error("Member not found or duplicate phone profiles.");
@@ -312,7 +312,7 @@ button{background:#c69b49;color:#35101b;border:0;border-radius:6px;padding:12px 
   async function loadPaymentHistory() {
     try {
       const phone = $("hp").value.trim();
-      if (!/^\\d{10}$/.test(phone)) throw new Error("Enter a valid 10-digit mobile.");
+      if (!/^\d{10}$/.test(phone)) throw new Error("Enter a valid 10-digit mobile.");
       const query = await db.collection("payments").where("phone", "==", phone).get();
       const rows = query.docs.map(doc => doc.data()).sort((a, b) => String(b.paymentDate || "").localeCompare(String(a.paymentDate || "")));
       $("hist").innerHTML = "";
