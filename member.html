@@ -1,569 +1,206 @@
-
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Aditya Jewellers | Member Dashboard</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#f8f4ed;color:#35101b;font-family:Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#f8f4ed;color:#35101b;font-family:Arial,sans-serif}
 header{background:linear-gradient(120deg,#35101b,#70243a);color:#f1d58e;padding:22px 16px}
 .top{max-width:1000px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
-header h2{margin:0;color:#f1d58e}
-button,.btn{background:#c69b49;color:#35101b;border:0;border-radius:9px;padding:12px 16px;font-weight:bold;text-decoration:none;display:inline-block;cursor:pointer}
-.wrap{max-width:1000px;margin:22px auto;padding:0 14px}
-.welcome{background:#fff;border:1px solid #eadbbd;border-radius:18px;padding:22px;box-shadow:0 8px 24px #35101b0b}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0}
-.stat,.card,.group{background:#fff;border:1px solid #eadbbd;border-radius:16px;padding:18px;box-shadow:0 5px 18px #35101b08}
-.stat small{color:#806d62}
-.stat strong{display:block;font-size:25px;margin-top:8px;color:#8a632b}
-.card h3,.group h3{margin:0 0 12px;color:#8a632b}
-.group{margin:14px 0;border-left:5px solid #c69b49}
+header h2{margin:0;color:#f1d58e}button,.btn{background:#c69b49;color:#35101b;border:0;border-radius:9px;padding:12px 16px;font-weight:bold;text-decoration:none;display:inline-block;cursor:pointer}
+.wrap{max-width:1000px;margin:22px auto;padding:0 14px}.welcome,.stat,.card,.group{background:#fff;border:1px solid #eadbbd;border-radius:16px;padding:18px;box-shadow:0 5px 18px #35101b08}
+.welcome{border-radius:18px;padding:22px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0}
+.stat small{color:#806d62}.stat strong{display:block;font-size:25px;margin-top:8px;color:#8a632b}
+.card h3,.group h3{margin:0 0 12px;color:#8a632b}.group{margin:14px 0;border-left:5px solid #c69b49}
 .pill{display:inline-block;background:#f7edda;padding:7px 10px;border-radius:20px;margin:4px;font-size:13px}
 .row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid #f0e8db}
-.muted{color:#806d62;font-size:13px}
-.item{padding:12px;border:1px solid #eee3d1;border-radius:10px;margin:8px 0;overflow-wrap:anywhere}
+.muted{color:#806d62;font-size:13px}.item{padding:12px;border:1px solid #eee3d1;border-radius:10px;margin:8px 0;overflow-wrap:anywhere}
 footer{text-align:center;padding:20px;background:#35101b;color:#f1d58e}
-.member-menu{margin:18px 0}
-.member-menu h3{margin:0 0 6px;color:#8a632b}
+.member-menu{margin:18px 0}.member-menu h3{margin:0 0 6px;color:#8a632b}
 .menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:16px}
 .menu-tile{width:100%;min-height:132px;text-align:left;padding:18px;background:linear-gradient(145deg,#fff,#fbf4e7);border:1px solid #eadbbd;border-radius:16px;box-shadow:0 7px 18px #35101b0b;color:#35101b}
-.menu-tile:active{transform:scale(.985)}
-.menu-icon{font-size:27px;display:block;margin-bottom:11px}
-.menu-tile b{display:block;color:#805b29;font-size:16px;margin-bottom:7px}
+.menu-icon{font-size:27px;display:block;margin-bottom:11px}.menu-tile b{display:block;color:#805b29;font-size:16px;margin-bottom:7px}
 .menu-tile small{display:block;color:#806d62;font-size:13px;line-height:1.4;font-weight:normal}
-.back-row{display:flex;align-items:center;gap:12px;margin-bottom:18px}
-.back-row button{background:#f3e7d0;color:#65451f;border:1px solid #e4d1ad}
-.detail-label{color:#806d62;font-size:13px;margin-bottom:5px}
-@media(max-width:520px){
-.top{align-items:flex-start;flex-direction:column}
-.menu-grid{grid-template-columns:1fr}
-.menu-tile{min-height:105px}
-}
-</style>
-</head>
+.back-row{display:flex;align-items:center;gap:12px;margin-bottom:18px}.back-row button{background:#f3e7d0;color:#65451f;border:1px solid #e4d1ad}
+.tracker-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.progress-track{height:10px;background:#eee7dc;border-radius:20px;overflow:hidden;margin:10px 0}.progress-fill{height:10px;background:#29966f;border-radius:20px}
+.tracker-tabs{display:flex;gap:7px;overflow-x:auto;padding:5px 0 10px}.tracker-tabs button{white-space:nowrap;background:#f3e7d0;border:1px solid #eadbbd}
+.tracker-tabs button.active{background:#35101b;color:#f1d58e}
+.installment-card{border:1px solid #eadbbd;border-radius:13px;padding:14px;margin:10px 0;background:#fff}
+.installment-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.status-chip{display:inline-block;padding:6px 10px;border-radius:30px;font-size:12px;font-weight:bold}
+.status-paid{background:#dff5e9;color:#176b47}.status-upcoming{background:#e7efff;color:#28559a}
+.status-due{background:#fff0c9;color:#805700}.status-overdue{background:#ffe1df;color:#a32924}
+.status-partial{background:#eee5ff;color:#6540a0}
+.tracker-search{width:100%;padding:12px;border:1px solid #dfd4c2;border-radius:10px;font-size:15px;margin:8px 0}
+.installment-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tracker-note{background:#fbf4e7;border-radius:10px;padding:11px;color:#6e5a43;font-size:13px;line-height:1.45}
+.detail-page[hidden],#memberMenu[hidden]{display:none}
+@media(max-width:520px){.top{align-items:flex-start;flex-direction:column}.menu-grid{grid-template-columns:1fr}.menu-tile{min-height:105px}}
+</style></head>
 <body>
-<header>
-<div class="top">
-<div>
-<h2>ADITYA JEWELLERS</h2>
-<div class="muted" style="color:#ead7ad">MEMBER ACCOUNT PORTAL</div>
-</div>
-<button id="logout">Logout</button>
-</div>
-</header>
-
+<header><div class="top"><div><h2>ADITYA JEWELLERS</h2><div class="muted" style="color:#ead7ad">MEMBER ACCOUNT PORTAL</div></div><button id="logout">Logout</button></div></header>
 <main class="wrap">
-<section class="welcome">
-<div class="muted">WELCOME BACK</div>
-<h2 id="name">Loading account…</h2>
-<div class="row"><span>Member ID</span><b id="mid">—</b></div>
-<div class="row"><span>Registered mobile</span><b id="phone">—</b></div>
-<p id="status" class="muted">Loading your memberships securely…</p>
-</section>
-
-<section class="grid">
-<div class="stat"><small>Total Shares</small><strong id="shares">0</strong></div>
-<div class="stat"><small>Monthly Installment</small><strong id="monthly">₹0</strong></div>
-<div class="stat"><small>Total Genuine Paid</small><strong id="paid">₹0</strong></div>
-</section>
-
-<section class="card member-menu" id="memberMenu">
-<h3>My Account Services</h3>
-<p class="muted">Select an option to open its complete details.</p>
-<div class="menu-grid" id="menuGrid"></div>
-</section>
-
-<section class="card detail-page" id="page-calendar">
-<h3>Lucky Draw Details</h3>
-<div id="schemeCalendar">Loading scheme dates…</div>
-<div class="item">
-<h3>My Lucky Numbers</h3>
-<div id="myLuckyNumbers">Loading your lucky numbers…</div>
-</div>
-<div class="item">
-<h3>Previous Lucky Draw Results</h3>
-<div id="previousDraws">Loading previous results…</div>
-</div>
-</section>
-
-<section class="card detail-page" id="page-dues">
-<h3>Installment Paid & Pending Details</h3>
-<div id="duesSummary">Calculating your installments…</div>
-</section>
-
-<section class="card detail-page" id="page-groups">
-<h3>Your Groups & Shares</h3>
-<div id="groups">Loading…</div>
-<p class="muted">Each Group has its own shares, lucky numbers, payment history and results.</p>
-</section>
-
-<section class="card detail-page" id="page-payments">
-<h3>Payment History & Receipts</h3>
-<div id="payments">Loading…</div>
-</section>
-
-<section class="card detail-page" id="page-draws">
-<h3>Lucky Draw Results</h3>
-<div id="draws">Loading…</div>
-</section>
-
-<section class="card detail-page" id="page-coupons">
-<h3>₹500 Coupon Results</h3>
-<div id="coupons">Loading…</div>
-</section>
-</main>
-
-<footer>ADITYA JEWELLERS • DELHI</footer>
-
+<section class="welcome"><div class="muted">WELCOME BACK</div><h2 id="name">Loading account…</h2>
+<div class="row"><span>Member ID</span><b id="mid">—</b></div><div class="row"><span>Registered mobile</span><b id="phone">—</b></div><p id="status" class="muted">Loading your memberships securely…</p></section>
+<section class="grid"><div class="stat"><small>Total Shares</small><strong id="shares">0</strong></div><div class="stat"><small>Monthly Installment</small><strong id="monthly">₹0</strong></div><div class="stat"><small>Total Genuine Paid</small><strong id="paid">₹0</strong></div></section>
+<section class="card member-menu" id="memberMenu"><h3>My Account Services</h3><p class="muted">Select an option to open its complete details.</p><div class="menu-grid" id="menuGrid"></div></section>
+<section class="card detail-page" id="page-calendar"><h3>Lucky Draw Details</h3><div id="schemeCalendar">Loading scheme dates…</div>
+<div class="item"><h3>My Lucky Numbers</h3><div id="myLuckyNumbers">Loading…</div></div>
+<div class="item"><h3>Previous Lucky Draw Results</h3><div id="previousDraws">Loading…</div></div></section>
+<section class="card detail-page" id="page-dues"><h3>My Installment Tracker</h3><div id="duesSummary">Calculating your installments…</div></section>
+<section class="card detail-page" id="page-groups"><h3>Your Groups & Shares</h3><div id="groups">Loading…</div><p class="muted">Each Group has its own shares, lucky numbers, payment history and results.</p></section>
+<section class="card detail-page" id="page-payments"><h3>Payment History & Receipts</h3><div id="payments">Loading…</div></section>
+<section class="card detail-page" id="page-draws"><h3>Lucky Draw Results</h3><div id="draws">Loading…</div></section>
+<section class="card detail-page" id="page-coupons"><h3>₹500 Coupon Results</h3><div id="coupons">Loading…</div></section>
+</main><footer>ADITYA JEWELLERS • DELHI</footer>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-
 <script>
-const cfg={
-apiKey:"AIzaSyDGAawp-Mfqkea4YStc0vYKdgWAzuP36xU",
-authDomain:"aditya-jewellers-3efd1.firebaseapp.com",
-projectId:"aditya-jewellers-3efd1",
-storageBucket:"aditya-jewellers-3efd1.firebasestorage.app",
-messagingSenderId:"298327427017",
-appId:"1:298327427017:web:c23a2ed05fd5e7e51c0a18"
-};
-
+const cfg={apiKey:"AIzaSyDGAawp-Mfqkea4YStc0vYKdgWAzuP36xU",authDomain:"aditya-jewellers-3efd1.firebaseapp.com",projectId:"aditya-jewellers-3efd1",storageBucket:"aditya-jewellers-3efd1.firebasestorage.app",messagingSenderId:"298327427017",appId:"1:298327427017:web:c23a2ed05fd5e7e51c0a18"};
 if(!firebase.apps.length)firebase.initializeApp(cfg);
-
 const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);
 let memberships=[];
-
 const money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
-
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({
-'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
-}[c]));
-
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function setupMemberPages(){
 const pages=[
 {id:'page-calendar',icon:'🏆',title:'Lucky Draw Details',desc:'Collection dates, your lucky numbers and draw results'},
-{id:'page-dues',icon:'📊',title:'Paid & Pending Details',desc:'Monthly installments, total paid and pending balance'},
+{id:'page-dues',icon:'📊',title:'Paid & Pending Details',desc:'20-month installment tracker, upcoming and overdue balance'},
 {id:'page-groups',icon:'👥',title:'My Groups & Shares',desc:'Your Groups, share count and permanent lucky numbers'},
 {id:'page-payments',icon:'🧾',title:'Payment History & Receipts',desc:'Payment records and printable receipts'},
 {id:'page-draws',icon:'🎉',title:'Lucky Draw Results',desc:'Published winners, Member IDs and lucky numbers'},
-{id:'page-coupons',icon:'🎟️',title:'Coupon Details',desc:'Published monthly ₹500 coupon results'}
-];
-
+{id:'page-coupons',icon:'🎟️',title:'Coupon Details',desc:'Published monthly ₹500 coupon results'}];
 const menu=$('memberMenu'),grid=$('menuGrid');
-
-pages.forEach(p=>{
-const page=$(p.id);
-page.hidden=true;
-
-const tile=document.createElement('button');
-tile.type='button';
-tile.className='menu-tile';
-tile.innerHTML='<span class="menu-icon">'+p.icon+'</span><b>'+p.title+'</b><small>'+p.desc+'</small>';
-
-tile.addEventListener('click',()=>{
-menu.hidden=true;
-pages.forEach(x=>$(x.id).hidden=true);
-page.hidden=false;
-window.scrollTo({top:0,behavior:'smooth'});
-});
-
-grid.append(tile);
-
-const back=document.createElement('div');
-back.className='back-row';
-const btn=document.createElement('button');
-btn.type='button';
-btn.textContent='← Back to My Account';
-
-btn.addEventListener('click',()=>{
-page.hidden=true;
-menu.hidden=false;
-window.scrollTo({top:0,behavior:'smooth'});
-});
-
-back.append(btn);
-page.insertBefore(back,page.firstChild);
-});
+pages.forEach(p=>{const page=$(p.id);page.hidden=true;const tile=document.createElement('button');tile.type='button';tile.className='menu-tile';tile.innerHTML='<span class="menu-icon">'+p.icon+'</span><b>'+p.title+'</b><small>'+p.desc+'</small>';
+tile.addEventListener('click',()=>{menu.hidden=true;pages.forEach(x=>$(x.id).hidden=true);page.hidden=false;window.scrollTo({top:0,behavior:'smooth'});});
+grid.append(tile);const back=document.createElement('div');back.className='back-row';const btn=document.createElement('button');btn.type='button';btn.textContent='← Back to My Account';btn.addEventListener('click',()=>{page.hidden=true;menu.hidden=false;window.scrollTo({top:0,behavior:'smooth'});});back.append(btn);page.insertBefore(back,page.firstChild);});
 }
-
 setupMemberPages();
-
 auth.onAuthStateChanged(async u=>{
-if(!u){
-$('status').textContent='Please login from homepage.';
-return;
-}
-
+if(!u){$('status').textContent='Please login from homepage.';return;}
 try{
 const ref=db.collection('users').doc(u.uid),p=await ref.get();
-
-if(!p.exists||p.data().role!=='member'||p.data().status==='inactive')
-throw Error('Active member profile not found.');
-
-const m=p.data();
-
-$('name').textContent=m.name||'Member';
-$('mid').textContent=m.memberId||'Assigned by Admin';
-$('phone').textContent=m.phone||'—';
-
-const ms=await ref.collection('memberships').get();
-
-memberships=ms.docs.map(d=>({id:d.id,...d.data()}))
-.filter(x=>x.status!=='inactive');
-
-let shares=0,monthly=0;
-
-memberships.forEach(x=>{
-shares+=Number(x.shares||1);
-monthly+=Number(x.shares||1)*3000;
-});
-
-$('shares').textContent=shares;
-$('monthly').textContent=money(monthly);
-
-$('status').textContent=memberships.length
-?'Your account and '+memberships.length+' Group membership(s) loaded.'
-:'No Group assigned yet. Please contact Admin.';
-
+if(!p.exists||p.data().role!=='member'||p.data().status==='inactive')throw Error('Active member profile not found.');
+const m=p.data();$('name').textContent=m.name||'Member';$('mid').textContent=m.memberId||'Assigned by Admin';$('phone').textContent=m.phone||'—';
+const ms=await ref.collection('memberships').get();memberships=ms.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.status!=='inactive');
+let shares=0,monthly=0;memberships.forEach(x=>{shares+=Number(x.shares||1);monthly+=Number(x.shares||1)*3000;});
+$('shares').textContent=shares;$('monthly').textContent=money(monthly);
+$('status').textContent=memberships.length?'Your account and '+memberships.length+' Group membership(s) loaded.':'No Group assigned yet. Please contact Admin.';
 renderGroups();
-
-await Promise.all([
-loadPayments(u,m),
-loadResults('drawwinners','draws'),
-loadResults('coupons','coupons'),
-loadSchemeCalendar(),
-loadLuckyDrawDetails(),
-loadDuesSummary(u)
-]);
-
-}catch(e){
-$('status').textContent=e.message;
-$('groups').textContent='Unable to load groups.';
-}
+await Promise.all([loadPayments(u,m),loadResults('drawwinners','draws'),loadResults('coupons','coupons'),loadSchemeCalendar(),loadLuckyDrawDetails(),loadDuesSummary(u)]);
+}catch(e){$('status').textContent=e.message;$('groups').textContent='Unable to load groups.';}
 });
-
 function renderGroups(){
-const root=$('groups');
-root.innerHTML='';
-
-if(!memberships.length){
-root.textContent='Your Group assignment is pending with Admin.';
-return;
+const root=$('groups');root.innerHTML='';
+if(!memberships.length){root.textContent='Your Group assignment is pending with Admin.';return;}
+memberships.forEach(m=>{const div=document.createElement('div');div.className='group';const nums=(m.luckyNumbers||[]).map(n=>'<span class="pill">Lucky No. '+esc(n)+'</span>').join('');
+div.innerHTML='<h3>'+esc(m.groupName||m.groupId)+'</h3><div class="row"><span>Shares</span><b>'+Number(m.shares||1)+'</b></div><div class="row"><span>Monthly installment</span><b>'+money(Number(m.shares||1)*3000)+'</b></div><div><b>Lucky Numbers</b><div>'+nums+'</div></div><p><a class="btn" href="upi-member.html?group='+encodeURIComponent(m.groupId)+'">Pay this Group</a></p>';root.append(div);});
 }
-
-memberships.forEach(m=>{
-const div=document.createElement('div');
-div.className='group';
-
-const nums=(m.luckyNumbers||[])
-.map(n=>'<span class="pill">Lucky No. '+esc(n)+'</span>').join('');
-
-div.innerHTML=
-'<h3>'+esc(m.groupName||m.groupId)+'</h3>'+
-'<div class="row"><span>Shares</span><b>'+Number(m.shares||1)+'</b></div>'+
-'<div class="row"><span>Monthly installment</span><b>'+money(Number(m.shares||1)*3000)+'</b></div>'+
-'<div><b>Lucky Numbers</b><div>'+nums+'</div></div>'+
-'<p><a class="btn" href="upi-member.html?group='+encodeURIComponent(m.groupId)+'">Pay this Group</a></p>';
-
-root.append(div);
-});
-}
-
 async function loadSchemeCalendar(){
 const root=$('schemeCalendar');
-
-try{
-if(!memberships.length){
-root.textContent='Your Group schedules will appear after Admin assigns a Group.';
-return;
+try{if(!memberships.length){root.textContent='Your Group schedules will appear after Admin assigns a Group.';return;}
+let html='';for(const m of memberships){const s=await db.collection('groups').doc(m.groupId).get();
+if(!s.exists){html+='<div class="item"><b>'+esc(m.groupName||m.groupId)+'</b><br>Group schedule not found.</div>';continue;}
+const d=s.data();html+='<div class="item"><h3>'+esc(d.name||m.groupName||m.groupId)+'</h3>';
+if(!d.schemeStartMonth){html+='<p class="muted">Admin has not set this Group schedule yet.</p></div>';continue;}
+html+='<div class="row"><span>Scheme started</span><b>'+esc(d.schemeStartMonth)+'</b></div><div class="row"><span>Monthly collection window</span><b>'+esc(d.collectionFromDay||20)+' to '+esc(d.collectionToDay||25)+' of each month</b></div><div class="row"><span>Lucky Draw date</span><b>'+esc(d.drawDayOfMonth||25)+' of each month</b></div><div class="row"><span>First Lucky Draw date</span><b>'+esc(d.drawStartDate||'Not set')+'</b></div><div class="row"><span>Scheme duration</span><b>'+Number(d.durationMonths||20)+' months</b></div></div>';}
+root.innerHTML=html;}catch(e){root.textContent='Schedule could not load: '+e.message;}
 }
-
-let html='';
-
-for(const m of memberships){
-const s=await db.collection('groups').doc(m.groupId).get();
-
-if(!s.exists){
-html+='<div class="item"><b>'+esc(m.groupName||m.groupId)+'</b><br>Group schedule not found.</div>';
-continue;
-}
-
-const d=s.data();
-
-html+='<div class="item"><h3>'+esc(d.name||m.groupName||m.groupId)+'</h3>';
-
-if(!d.schemeStartMonth){
-html+='<p class="muted">Admin has not set this Group schedule yet.</p></div>';
-continue;
-}
-
-html+=
-'<div class="row"><span>Scheme started</span><b>'+esc(d.schemeStartMonth)+'</b></div>'+
-'<div class="row"><span>Monthly collection window</span><b>'+esc(d.collectionFromDay||20)+' to '+esc(d.collectionToDay||25)+' of each month</b></div>'+
-'<div class="row"><span>Lucky Draw date</span><b>'+esc(d.drawDayOfMonth||25)+' of each month</b></div>'+
-'<div class="row"><span>First Lucky Draw date</span><b>'+esc(d.drawStartDate||'Not set')+'</b></div>'+
-'<div class="row"><span>Scheme duration</span><b>'+Number(d.durationMonths||20)+' months</b></div></div>';
-}
-
-root.innerHTML=html;
-
-}catch(e){
-root.textContent='Schedule could not load: '+e.message;
-}
-}
-
-/* NEW: Lucky Numbers and Previous Draw Details */
 async function loadLuckyDrawDetails(){
-const nums=$('myLuckyNumbers');
-const results=$('previousDraws');
-
-if(!memberships.length){
-nums.textContent='Lucky numbers will appear after Admin assigns your Group.';
-results.textContent='No Group assigned yet.';
-return;
+const nums=$('myLuckyNumbers'),results=$('previousDraws');
+if(!memberships.length){nums.textContent='Lucky numbers will appear after Admin assigns your Group.';results.textContent='No Group assigned yet.';return;}
+nums.innerHTML='';memberships.forEach(m=>{const box=document.createElement('div');box.className='item';const values=(m.luckyNumbers||[]).map(n=>'<span class="pill">Lucky No. '+esc(n)+'</span>').join('');
+box.innerHTML='<b>'+esc(m.groupName||m.groupId)+'</b><div>'+(values||'<span class="muted">No lucky numbers assigned yet.</span>')+'</div>';nums.append(box);});
+try{let all=[];for(const m of memberships){const snap=await db.collection('drawwinners').where('groupId','==',m.groupId).get();snap.forEach(doc=>all.push(doc.data()));}
+all.sort((a,b)=>String(b.month||'').localeCompare(String(a.month||'')));results.innerHTML='';
+if(!all.length){results.textContent='No previous lucky draw has been published for your Groups yet.';return;}
+all.forEach(x=>{const box=document.createElement('div');box.className='item';const date=x.publishedAt&&x.publishedAt.toDate?x.publishedAt.toDate().toLocaleDateString('en-IN'):(x.drawDate||x.month||'Date not recorded');
+box.innerHTML='<b>'+esc(x.groupName||x.groupId||'Group')+'</b><div class="row"><span>Draw month</span><b>'+esc(x.month||'—')+'</b></div><div class="row"><span>Draw date</span><b>'+esc(date)+'</b></div><div class="row"><span>Winner</span><b>'+esc(x.winnerName||'—')+'</b></div><div class="row"><span>Member ID</span><b>'+esc(x.memberId||'—')+'</b></div><div class="row"><span>Winning Lucky Number</span><b>'+esc(x.luckyNumber||'—')+'</b></div><div class="row"><span>Prize</span><b>'+esc(x.prize||'Gold worth ₹60,000')+'</b></div>';results.append(box);});
+}catch(e){results.textContent='Previous draw results could not load: '+e.message;}
 }
-
-nums.innerHTML='';
-
-memberships.forEach(m=>{
-const box=document.createElement('div');
-box.className='item';
-
-const values=(m.luckyNumbers||[])
-.map(n=>'<span class="pill">Lucky No. '+esc(n)+'</span>')
-.join('');
-
-box.innerHTML=
-'<b>'+esc(m.groupName||m.groupId)+'</b><div>'+
-(values||'<span class="muted">No lucky numbers assigned yet.</span>')+
-'</div>';
-
-nums.append(box);
-});
-
-try{
-let all=[];
-
-for(const m of memberships){
-const snap=await db.collection('drawwinners')
-.where('groupId','==',m.groupId).get();
-
-snap.forEach(doc=>all.push(doc.data()));
-}
-
-all.sort((a,b)=>String(b.month||'').localeCompare(String(a.month||'')));
-results.innerHTML='';
-
-if(!all.length){
-results.textContent='No previous lucky draw has been published for your Groups yet.';
-return;
-}
-
-all.forEach(x=>{
-const box=document.createElement('div');
-box.className='item';
-
-const date=x.publishedAt&&x.publishedAt.toDate
-?x.publishedAt.toDate().toLocaleDateString('en-IN')
-:(x.drawDate||x.month||'Date not recorded');
-
-box.innerHTML=
-'<b>'+esc(x.groupName||x.groupId||'Group')+'</b>'+
-'<div class="row"><span>Draw month</span><b>'+esc(x.month||'—')+'</b></div>'+
-'<div class="row"><span>Draw date</span><b>'+esc(date)+'</b></div>'+
-'<div class="row"><span>Winner</span><b>'+esc(x.winnerName||'—')+'</b></div>'+
-'<div class="row"><span>Member ID</span><b>'+esc(x.memberId||'—')+'</b></div>'+
-'<div class="row"><span>Winning Lucky Number</span><b>'+esc(x.luckyNumber||'—')+'</b></div>'+
-'<div class="row"><span>Prize</span><b>'+esc(x.prize||'Gold worth ₹60,000')+'</b></div>';
-
-results.append(box);
-});
-
-}catch(e){
-results.textContent='Previous draw results could not load: '+e.message;
-}
-}
-
 async function loadDuesSummary(u){
 const root=$('duesSummary');
-
 try{
-const ps=await db.collection('payments').where('memberUid','==',u.uid).get();
-const payments=ps.docs.map(d=>d.data()).filter(p=>p.isTest!==true);
-
-let paidTotal=0,dueTotal=0,pendingTotal=0,html='';
-
-const now=new Date();
-const end=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
-
+const snap=await db.collection('payments').where('memberUid','==',u.uid).get();
+const payments=snap.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.isTest!==true);
+const today=new Date(),todayKey=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0'),todayDay=today.getDate();
+const all=[];let totalScheduled=0,totalPaid=0,upcomingTotal=0,dueTotal=0,overdueTotal=0,paidCount=0,partialCount=0;
 for(const m of memberships){
-const gs=await db.collection('groups').doc(m.groupId).get();
-const gd=gs.exists?gs.data():{};
-const shares=Number(m.shares||1),monthlyDue=shares*3000;
-
-html+='<div class="item"><b>'+esc(gd.name||m.groupName||m.groupId)+'</b><br>Monthly due: '+money(monthlyDue)+' ('+shares+' share(s))';
-
-if(!gd.schemeStartMonth){
-html+='<p class="muted">Pending schedule: Admin has not set this Group start month yet.</p></div>';
-continue;
-}
-
-const months=[];
-let [y,mo]=gd.schemeStartMonth.split('-').map(Number);
-
-for(let i=0;i<Number(gd.durationMonths||20);i++){
-const key=`${y}-${String(mo).padStart(2,'0')}`;
-if(key>end)break;
-months.push(key);
-mo++;
-if(mo===13){mo=1;y++;}
-}
-
-for(const month of months){
-const paid=payments.filter(p=>
-p.groupId===m.groupId &&
-((p.paymentMonth||String(p.paymentDate||'').slice(0,7))===month)
-).reduce((a,p)=>a+Number(p.amount||0),0);
-
-const due=Math.max(0,monthlyDue-paid);
-paidTotal+=paid;
-dueTotal+=monthlyDue;
-pendingTotal+=due;
-
-html+='<div class="row"><span>'+month+'</span><span>Paid '+money(paid)+' • Pending '+money(due)+'</span></div>';
-}
-
-html+='</div>';
-}
-
-root.innerHTML=
-'<div class="grid">'+
-'<div class="stat"><small>Total Scheduled</small><strong>'+money(dueTotal)+'</strong></div>'+
-'<div class="stat"><small>Paid Against Months</small><strong>'+money(paidTotal)+'</strong></div>'+
-'<div class="stat"><small>Pending</small><strong>'+money(pendingTotal)+'</strong></div>'+
-'</div>'+(html||'No active Group assigned.');
-
-}catch(e){
-root.textContent='Installment summary error: '+e.message;
+const gs=await db.collection('groups').doc(m.groupId).get(),gd=gs.exists?gs.data():{};
+if(!gd.schemeStartMonth)continue;
+const monthlyDue=Number(m.shares||1)*3000,duration=Math.max(1,Math.min(60,Number(gd.durationMonths||20)));
+const fromDay=Math.max(1,Math.min(28,Number(gd.collectionFromDay||20))),untilDay=Math.max(fromDay,Math.min(31,Number(gd.collectionToDay||25)));
+let [year,month]=String(gd.schemeStartMonth).split('-').map(Number);
+for(let i=0;i<duration;i++){
+const key=year+'-'+String(month).padStart(2,'0');
+const monthPayments=payments.filter(p=>p.groupId===m.groupId&&String(p.paymentMonth||String(p.paymentDate||'').slice(0,7))===key);
+const paid=monthPayments.reduce((s,p)=>s+Number(p.amount||0),0),balance=Math.max(0,monthlyDue-paid);
+let status='upcoming';
+if(balance===0)status='paid';else if(paid>0)status='partial';else if(key<todayKey)status='overdue';
+else if(key===todayKey){if(todayDay<fromDay)status='upcoming';else if(todayDay<=untilDay)status='due';else status='overdue';}
+if(status==='paid')paidCount++;if(status==='partial')partialCount++;
+totalScheduled+=monthlyDue;totalPaid+=paid;
+if(status==='upcoming')upcomingTotal+=balance;if(status==='due')dueTotal+=balance;if(status==='overdue')overdueTotal+=balance;
+all.push({groupId:m.groupId,groupName:gd.name||m.groupName||m.groupId,month:key,installment:i+1,amount:monthlyDue,paid,balance,status,fromDay,untilDay,payments:monthPayments});
+month++;if(month===13){month=1;year++;}
 }
 }
-
+const remaining=Math.max(0,totalScheduled-totalPaid),progress=totalScheduled?Math.min(100,Math.round(totalPaid/totalScheduled*100)):0;
+const fmtMonth=k=>{const z=k.split('-').map(Number);return new Date(z[0],z[1]-1,1).toLocaleDateString('en-IN',{month:'short',year:'numeric'});};
+const labels={paid:'PAID',upcoming:'UPCOMING',due:'DUE',overdue:'OVERDUE',partial:'PARTIALLY PAID'};
+const classes={paid:'status-paid',upcoming:'status-upcoming',due:'status-due',overdue:'status-overdue',partial:'status-partial'};
+root.innerHTML='<div class="tracker-head"><div><b>Payment Progress</b><div class="muted">'+paidCount+' of '+all.length+' installments fully paid'+(partialCount?' • '+partialCount+' partially paid':'')+'</div></div><b>'+progress+'%</b></div><div class="progress-track"><div class="progress-fill" style="width:'+progress+'%"></div></div>'+
+'<div class="grid"><div class="stat"><small>Total Scheduled</small><strong>'+money(totalScheduled)+'</strong></div><div class="stat"><small>Total Paid</small><strong style="color:#21845e">'+money(totalPaid)+'</strong></div><div class="stat"><small>Upcoming</small><strong>'+money(upcomingTotal)+'</strong></div><div class="stat"><small>Due in Collection Window</small><strong>'+money(dueTotal)+'</strong></div><div class="stat"><small>Overdue</small><strong style="color:'+(overdueTotal?'#b3261e':'#8a632b')+'">'+money(overdueTotal)+'</strong></div><div class="stat"><small>Remaining Balance</small><strong>'+money(remaining)+'</strong></div></div>'+
+'<div class="tracker-note">Upcoming = collection window has not started. Due = collection dates are active. Overdue = collection end date has passed. Test payments are excluded.</div>'+
+'<div class="tracker-tabs" id="trackerTabs"><button type="button" class="active" data-filter="all">All ('+all.length+')</button><button type="button" data-filter="paid">Paid ('+all.filter(x=>x.status==='paid').length+')</button><button type="button" data-filter="upcoming">Upcoming ('+all.filter(x=>x.status==='upcoming').length+')</button><button type="button" data-filter="due">Due ('+all.filter(x=>x.status==='due').length+')</button><button type="button" data-filter="overdue">Overdue ('+all.filter(x=>x.status==='overdue').length+')</button><button type="button" data-filter="partial">Partial ('+partialCount+')</button></div>'+
+'<input class="tracker-search" id="installmentSearch" type="search" placeholder="Search month, Group or installment…"><div id="installmentList"></div>';
+const list=$('installmentList');let filter='all';
+function drawList(){
+const q=$('installmentSearch').value.trim().toLowerCase();
+const rows=all.filter(x=>(filter==='all'||x.status===filter)&&(x.groupName+' '+x.month+' installment '+x.installment).toLowerCase().includes(q));
+list.innerHTML='';if(!rows.length){list.textContent='No installments match this filter.';return;}
+rows.forEach(x=>{const box=document.createElement('div');box.className='installment-card';
+let body='<div class="installment-top"><div><b>Installment #'+x.installment+' • '+esc(fmtMonth(x.month))+'</b><div class="muted">'+esc(x.groupName)+' • Collection '+x.fromDay+'–'+x.untilDay+'</div></div><span class="status-chip '+classes[x.status]+'">'+labels[x.status]+'</span></div>'+
+'<div class="row"><span>Installment Amount</span><b>'+money(x.amount)+'</b></div><div class="row"><span>Paid</span><b>'+money(x.paid)+'</b></div><div class="row"><span>Balance</span><b>'+money(x.balance)+'</b></div>';
+x.payments.forEach(p=>{body+='<div class="muted">Payment date: '+esc(p.paymentDate||'Not recorded')+' • Receipt: '+esc(p.receiptNo||'—')+'</div>';});
+body+='<div class="installment-actions">';
+if(x.status==='paid')body+='<button type="button" class="receipt-btn">Download / Print Receipt</button>';
+else if(x.status==='partial')body+='<span class="muted">Partial payment recorded. Please contact Admin to confirm the remaining balance before paying again.</span>';
+else body+='<a class="btn" href="upi-member.html?group='+encodeURIComponent(x.groupId)+'">Pay Now</a>';
+body+='</div>';box.innerHTML=body;
+if(x.status==='paid'){box.querySelector('.receipt-btn').addEventListener('click',()=>{const p=x.payments[x.payments.length-1]||{};printReceipt({...p,groupName:x.groupName,groupId:x.groupId,amount:x.amount,paymentMonth:x.month},{name:$('name').textContent,memberId:$('mid').textContent,phone:$('phone').textContent});});}
+list.append(box);});
+}
+$('trackerTabs').querySelectorAll('button').forEach(btn=>btn.addEventListener('click',()=>{filter=btn.dataset.filter;$('trackerTabs').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b===btn));drawList();}));
+$('installmentSearch').addEventListener('input',drawList);drawList();
+}catch(e){root.textContent='Installment tracker error: '+e.message;}
+}
 async function loadPayments(u,m){
-try{
-const s=await db.collection('payments').where('memberUid','==',u.uid).get();
-
-const rows=s.docs.map(d=>({id:d.id,...d.data()}))
-.filter(p=>p.isTest!==true)
-.sort((a,b)=>String(b.paymentDate||'').localeCompare(String(a.paymentDate||'')));
-
-let total=0;
-$('payments').innerHTML='';
-
-if(!rows.length)$('payments').textContent='No genuine payment records yet.';
-
-rows.forEach(p=>{
-total+=Number(p.amount||0);
-
-const x=document.createElement('div');
-x.className='item';
-
-x.innerHTML=
-'<b>'+money(p.amount)+'</b> • '+esc(p.paymentDate||'Date not recorded')+
-'<br>Group: '+esc(p.groupName||p.groupId||'Legacy payment — Group not recorded')+
-'<br>Receipt: '+esc(p.receiptNo||'—')+' • UTR: '+esc(p.transactionId||'—');
-
-const b=document.createElement('button');
-b.textContent='Print / Save Receipt';
-b.onclick=()=>printReceipt(p,m);
-
-x.append(b);
-$('payments').append(x);
-});
-
+try{const s=await db.collection('payments').where('memberUid','==',u.uid).get();
+const rows=s.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.isTest!==true).sort((a,b)=>String(b.paymentDate||'').localeCompare(String(a.paymentDate||'')));
+let total=0;$('payments').innerHTML='';if(!rows.length)$('payments').textContent='No genuine payment records yet.';
+rows.forEach(p=>{total+=Number(p.amount||0);const x=document.createElement('div');x.className='item';
+x.innerHTML='<b>'+money(p.amount)+'</b> • '+esc(p.paymentDate||'Date not recorded')+'<br>Group: '+esc(p.groupName||p.groupId||'Legacy payment — Group not recorded')+'<br>Receipt: '+esc(p.receiptNo||'—')+' • UTR: '+esc(p.transactionId||'—');
+const b=document.createElement('button');b.textContent='Print / Save Receipt';b.onclick=()=>printReceipt(p,m);x.append(b);$('payments').append(x);});
 $('paid').textContent=money(total);
-
-}catch(e){
-$('payments').textContent='Payment history error: '+e.message;
+}catch(e){$('payments').textContent='Payment history error: '+e.message;}
 }
-}
-
 async function loadResults(collection,target){
-try{
-const ids=memberships.map(x=>x.groupId).filter(Boolean);
-$(target).innerHTML='';
-
-if(!ids.length){
-$(target).textContent='Results will appear after Group assignment.';
-return;
-}
-
-let all=[];
-
-for(const id of ids){
-const s=await db.collection(collection).where('groupId','==',id).get();
-s.forEach(d=>all.push(d.data()));
-}
-
+try{const ids=memberships.map(x=>x.groupId).filter(Boolean);$(target).innerHTML='';
+if(!ids.length){$(target).textContent='Results will appear after Group assignment.';return;}
+let all=[];for(const id of ids){const s=await db.collection(collection).where('groupId','==',id).get();s.forEach(d=>all.push(d.data()));}
 all.sort((a,b)=>String(b.month||'').localeCompare(String(a.month||'')));
-
-if(!all.length){
-$(target).textContent='No results published yet.';
-return;
+if(!all.length){$(target).textContent='No results published yet.';return;}
+all.forEach(x=>{const d=document.createElement('div');d.className='item';
+d.textContent=collection==='drawwinners'?`${x.groupName||x.groupId} • ${x.month} • Draw published ${x.publishedAt&&x.publishedAt.toDate?x.publishedAt.toDate().toLocaleDateString('en-IN'):'date not recorded'} • Winner ${x.winnerName||'-'} • Member ID ${x.memberId||'-'} • Lucky No. ${x.luckyNumber||'-'} • ${x.prize||'Gold worth ₹60,000'}`:`${x.groupName||x.groupId} • ${x.month} • Coupon ${x.couponNo} • ${x.memberName||'-'} • Member ID ${x.memberId||'-'} • Lucky No. ${x.luckyNumber||'-'} • ₹${x.amount||500}`;$(target).append(d);});
+}catch(e){$(target).textContent='Could not load results: '+e.message;}
 }
-
-all.forEach(x=>{
-const d=document.createElement('div');
-d.className='item';
-
-d.textContent=collection==='drawwinners'
-?`${x.groupName||x.groupId} • ${x.month} • Draw published ${x.publishedAt&&x.publishedAt.toDate?x.publishedAt.toDate().toLocaleDateString('en-IN'):'date not recorded'} • Winner ${x.winnerName||'-'} • Member ID ${x.memberId||'-'} • Lucky No. ${x.luckyNumber||'-'} • ${x.prize||'Gold worth ₹60,000'}`
-:`${x.groupName||x.groupId} • ${x.month} • Coupon ${x.couponNo} • ${x.memberName||'-'} • Member ID ${x.memberId||'-'} • Lucky No. ${x.luckyNumber||'-'} • ₹${x.amount||500}`;
-
-$(target).append(d);
-});
-
-}catch(e){
-$(target).textContent='Could not load results: '+e.message;
-}
-}
-
 function printReceipt(p,m){
-const w=window.open('','_blank');
-
-if(!w){
-alert('Allow pop-ups to print receipt.');
-return;
+const w=window.open('','_blank');if(!w){alert('Allow pop-ups to print receipt.');return;}
+const rows=[['Member',m.name],['Member ID',m.memberId||'—'],['Mobile',m.phone],['Group',p.groupName||p.groupId||'Not recorded'],['Amount',money(p.amount)],['Installment Month',p.paymentMonth||'—'],['Date',p.paymentDate],['Receipt',p.receiptNo],['Transaction',p.transactionId||'—']];
+w.document.write('<html><body style="font-family:Arial;padding:25px"><h2>ADITYA JEWELLERS</h2><h3>PAYMENT RECEIPT</h3>'+rows.map(x=>'<p><b>'+esc(x[0])+':</b> '+esc(x[1]||'—')+'</p>').join('')+'<button onclick="window.print()">Print / Save PDF</button></body></html>');w.document.close();
 }
-
-const rows=[
-['Member',m.name],
-['Member ID',m.memberId||'—'],
-['Mobile',m.phone],
-['Group',p.groupName||p.groupId||'Not recorded'],
-['Amount',money(p.amount)],
-['Date',p.paymentDate],
-['Receipt',p.receiptNo],
-['Transaction',p.transactionId||'—']
-];
-
-w.document.write(
-'<html><body style="font-family:Arial;padding:25px">'+
-'<h2>ADITYA JEWELLERS</h2><h3>PAYMENT RECEIPT</h3>'+
-rows.map(x=>'<p><b>'+esc(x[0])+':</b> '+esc(x[1]||'—')+'</p>').join('')+
-'<button onclick="window.print()">Print / Save PDF</button>'+
-'</body></html>'
-);
-
-w.document.close();
-}
-
-$('logout').onclick=async()=>{
-await auth.signOut();
-location.href='index.html';
-};
-</script>
-</body>
-</html>
+$('logout').onclick=async()=>{await auth.signOut();location.href='index.html';};
+</script></body></html>
