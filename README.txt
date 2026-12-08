@@ -95,3 +95,23 @@ LIMITATIONS / CHECKS REQUIRED
   Access control depends on Firestore Rules and Firebase Authentication.
 - Before real payments, independently verify UPI payee name, bank settlement,
   refunds, customer disclosures, scheme terms, and applicable legal compliance.
+
+
+LATEST PACKAGE UPDATE
+---------------------
+- Registration includes Show/Hide password controls and Confirm Password validation.
+- After successful registration, the member remains signed in; an OK popup leads
+  directly to member.html. Admin assigns the first Group and Shares later.
+- Admin assigns a permanent Member ID on the first successful Group assignment:
+  AJ-0001, AJ-0002, and so on. Existing Member IDs are preserved.
+- Member ID appears in the Admin member list, member dashboard, payment receipts,
+  and published draw/coupon results.
+- The Member ID counter is stored in counters/memberId and is Admin-only under
+  the included Firestore Rules.
+
+INSTALLATION REMINDER
+---------------------
+Replace the matching files in GitHub with the files in this ZIP. Publish the
+included Firestore Rules in Firebase Console (GitHub Pages does not publish
+Firestore Rules). These files have been syntax-checked, but live Firebase
+authentication, rules, payment and draw flows still require testing.
