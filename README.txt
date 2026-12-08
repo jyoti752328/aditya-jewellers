@@ -15,7 +15,7 @@ IMPORTANT BEFORE GOING LIVE
 ---------------------------
 This package is prepared for the existing Firebase project:
   Project: aditya-jewellers-3efd1
-  Admin UID: Nd5QxZS9AyWt7g3oDBxG87zgtyg1
+  Admin UID: XfGHOAvHmgaJiMgZcf989LoMQE22
   UPI ID currently used: 9999773096@ptyes
 
 Do not collect real customer payments until the rules, migration and payment flow
