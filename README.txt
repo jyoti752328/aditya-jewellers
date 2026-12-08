@@ -118,3 +118,6 @@ authentication, rules, payment and draw flows still require testing.
 
 
 NEW MEMBER ACCOUNT FEATURES (Dec 2026): Admin can save scheme start month, collection window (default 20-25), monthly draw day (default 25), and first draw start date. Member account displays calendar and per-month paid/pending amounts. Admin payment entry now includes Installment Month; old records fall back to payment date month. Update Firestore Rules from this package to allow schemeSettings.
+
+
+GROUP-WISE SCHEDULE UPDATE (Dec 2026): Scheme start month, collection dates, monthly draw day and first draw date are now saved separately on each Group document. Admin selects a Group in Group-wise Scheme Dates & Collection Settings. Member dashboard loads each assigned Group schedule separately and calculates that Group's paid/pending installments using that Group's start month. Configure a schedule for every Group; groups without a schedule display a notice rather than inheriting another Group's dates. Firestore Rules already allow Admin to update Group documents and assigned members to read their own Group documents.
