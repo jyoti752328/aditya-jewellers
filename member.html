@@ -35,6 +35,21 @@ footer{text-align:center;padding:20px;background:#35101b;color:#f1d58e}
 .tracker-search{width:100%;padding:12px;border:1px solid #dfd4c2;border-radius:10px;font-size:15px;margin:8px 0}
 .installment-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .tracker-note{background:#fbf4e7;border-radius:10px;padding:11px;color:#6e5a43;font-size:13px;line-height:1.45}
+.passbook-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:14px 0}
+.passbook-stat{background:#fbf7ef;border:1px solid #eadbbd;border-radius:12px;padding:13px}
+.passbook-stat small{display:block;color:#806d62}.passbook-stat b{display:block;font-size:20px;color:#8a632b;margin-top:6px}
+.passbook-controls{display:grid;grid-template-columns:1fr 170px;gap:9px;margin:12px 0}
+.passbook-controls input,.passbook-controls select{width:100%;padding:12px;border:1px solid #dfd4c2;border-radius:10px;font-size:15px;background:white}
+.passbook-row{border:1px solid #eadbbd;border-radius:13px;padding:14px;margin:10px 0;background:#fff}
+.passbook-row-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.passbook-status{font-size:11px;font-weight:bold;border-radius:20px;padding:6px 9px;background:#dff5e9;color:#176b47}
+.passbook-status.pending{background:#fff0c9;color:#805700}.passbook-status.rejected{background:#ffe1df;color:#a32924}
+.passbook-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.passbook-actions button{font-size:13px;padding:10px 12px}
+.help-note{background:#f7edda;border-radius:12px;padding:13px;margin-top:14px;color:#654b2d;font-size:13px;line-height:1.5}
+.welcome-modal{position:fixed;inset:0;background:#1b0b12bb;display:flex;align-items:center;justify-content:center;padding:18px;z-index:9999}
+.welcome-modal[hidden]{display:none}.welcome-box{width:min(100%,420px);background:#fff;border:1px solid #eadbbd;border-radius:20px;padding:24px;text-align:center;box-shadow:0 18px 55px #0004}
+.welcome-box h2{color:#8a632b;margin:8px 0}.welcome-groups{text-align:left;background:#fbf4e7;border-radius:12px;padding:12px;margin:14px 0}
+@media(max-width:520px){.passbook-controls{grid-template-columns:1fr}}
 .detail-page[hidden],#memberMenu[hidden]{display:none}
 @media(max-width:520px){.top{align-items:flex-start;flex-direction:column}.menu-grid{grid-template-columns:1fr}.menu-tile{min-height:105px}}
 </style></head>
@@ -53,7 +68,16 @@ footer{text-align:center;padding:20px;background:#35101b;color:#f1d58e}
 <section class="card detail-page" id="page-payments"><h3>Payment History & Receipts</h3><div id="payments">Loading…</div></section>
 <section class="card detail-page" id="page-draws"><h3>Lucky Draw Results</h3><div id="draws">Loading…</div></section>
 <section class="card detail-page" id="page-coupons"><h3>₹500 Coupon Results</h3><div id="coupons">Loading…</div></section>
-</main><footer>ADITYA JEWELLERS • DELHI</footer>
+</main>
+<div class="welcome-modal" id="welcomeModal" hidden>
+ <div class="welcome-box">
+  <div style="font-size:42px">✨</div><div class="muted">WELCOME TO ADITYA JEWELLERS</div>
+  <h2 id="welcomeName">Welcome!</h2><p>Your member account is ready.</p>
+  <div class="welcome-groups" id="welcomeDetails"></div>
+  <button type="button" id="welcomeOk" style="width:100%">OK, Continue</button>
+ </div>
+</div>
+<footer>ADITYA JEWELLERS • DELHI</footer>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -61,7 +85,7 @@ footer{text-align:center;padding:20px;background:#35101b;color:#f1d58e}
 const cfg={apiKey:"AIzaSyDGAawp-Mfqkea4YStc0vYKdgWAzuP36xU",authDomain:"aditya-jewellers-3efd1.firebaseapp.com",projectId:"aditya-jewellers-3efd1",storageBucket:"aditya-jewellers-3efd1.firebasestorage.app",messagingSenderId:"298327427017",appId:"1:298327427017:web:c23a2ed05fd5e7e51c0a18"};
 if(!firebase.apps.length)firebase.initializeApp(cfg);
 const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);
-let memberships=[];
+let memberships=[],currentUser=null;
 const money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function setupMemberPages(){
@@ -69,7 +93,7 @@ const pages=[
 {id:'page-calendar',icon:'🏆',title:'Lucky Draw Details',desc:'Collection dates, your lucky numbers and draw results'},
 {id:'page-dues',icon:'📊',title:'Paid & Pending Details',desc:'20-month installment tracker, upcoming and overdue balance'},
 {id:'page-groups',icon:'👥',title:'My Groups & Shares',desc:'Your Groups, share count and permanent lucky numbers'},
-{id:'page-payments',icon:'🧾',title:'Payment History & Receipts',desc:'Payment records and printable receipts'},
+{id:'page-payments',icon:'🧾',title:'Payment History & Receipts',desc:'Digital passbook, receipt downloads and payment status'},
 {id:'page-draws',icon:'🎉',title:'Lucky Draw Results',desc:'Published winners, Member IDs and lucky numbers'},
 {id:'page-coupons',icon:'🎟️',title:'Coupon Details',desc:'Published monthly ₹500 coupon results'}];
 const menu=$('memberMenu'),grid=$('menuGrid');
@@ -83,13 +107,13 @@ if(!u){$('status').textContent='Please login from homepage.';return;}
 try{
 const ref=db.collection('users').doc(u.uid),p=await ref.get();
 if(!p.exists||p.data().role!=='member'||p.data().status==='inactive')throw Error('Active member profile not found.');
-const m=p.data();$('name').textContent=m.name||'Member';$('mid').textContent=m.memberId||'Assigned by Admin';$('phone').textContent=m.phone||'—';
+const m=p.data();currentUser=u;$('name').textContent=m.name||'Member';$('mid').textContent=m.memberId||'Assigned by Admin';$('phone').textContent=m.phone||'—';
 const ms=await ref.collection('memberships').get();memberships=ms.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.status!=='inactive');
 let shares=0,monthly=0;memberships.forEach(x=>{shares+=Number(x.shares||1);monthly+=Number(x.shares||1)*3000;});
 $('shares').textContent=shares;$('monthly').textContent=money(monthly);
 $('status').textContent=memberships.length?'Your account and '+memberships.length+' Group membership(s) loaded.':'No Group assigned yet. Please contact Admin.';
 renderGroups();
-await Promise.all([loadPayments(u,m),loadResults('drawwinners','draws'),loadResults('coupons','coupons'),loadSchemeCalendar(),loadLuckyDrawDetails(),loadDuesSummary(u)]);
+await Promise.all([loadPayments(u,m),loadResults('drawwinners','draws'),loadResults('coupons','coupons'),loadSchemeCalendar(),loadLuckyDrawDetails(),loadDuesSummary(u)]);showWelcomePopup(m);
 }catch(e){$('status').textContent=e.message;$('groups').textContent='Unable to load groups.';}
 });
 function renderGroups(){
@@ -178,14 +202,81 @@ $('installmentSearch').addEventListener('input',drawList);drawList();
 }catch(e){root.textContent='Installment tracker error: '+e.message;}
 }
 async function loadPayments(u,m){
-try{const s=await db.collection('payments').where('memberUid','==',u.uid).get();
-const rows=s.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.isTest!==true).sort((a,b)=>String(b.paymentDate||'').localeCompare(String(a.paymentDate||'')));
-let total=0;$('payments').innerHTML='';if(!rows.length)$('payments').textContent='No genuine payment records yet.';
-rows.forEach(p=>{total+=Number(p.amount||0);const x=document.createElement('div');x.className='item';
-x.innerHTML='<b>'+money(p.amount)+'</b> • '+esc(p.paymentDate||'Date not recorded')+'<br>Group: '+esc(p.groupName||p.groupId||'Legacy payment — Group not recorded')+'<br>Receipt: '+esc(p.receiptNo||'—')+' • UTR: '+esc(p.transactionId||'—');
-const b=document.createElement('button');b.textContent='Print / Save Receipt';b.onclick=()=>printReceipt(p,m);x.append(b);$('payments').append(x);});
-$('paid').textContent=money(total);
-}catch(e){$('payments').textContent='Payment history error: '+e.message;}
+ const root=$('payments');
+ try{
+  const [paidSnap,requestSnap]=await Promise.all([
+   db.collection('payments').where('memberUid','==',u.uid).get(),
+   db.collection('paymentRequests').where('memberUid','==',u.uid).get()
+  ]);
+  const paidRows=paidSnap.docs.map(d=>({id:d.id,...d.data(),recordType:'payment'}))
+   .filter(x=>x.isTest!==true)
+   .sort((a,b)=>String(b.paymentDate||'').localeCompare(String(a.paymentDate||'')));
+  const requests=requestSnap.docs.map(d=>({id:d.id,...d.data(),recordType:'request'}))
+   .filter(x=>['pending','rejected'].includes(String(x.status||'').toLowerCase()));
+  const total=paidRows.reduce((s,x)=>s+Number(x.amount||0),0);
+  const pending=requests.filter(x=>String(x.status).toLowerCase()==='pending');
+  const pendingAmount=pending.reduce((s,x)=>s+Number(x.amount||0),0);
+  root.innerHTML=
+   '<div class="passbook-summary">'+
+   '<div class="passbook-stat"><small>Total Genuine Paid</small><b>'+money(total)+'</b></div>'+
+   '<div class="passbook-stat"><small>Confirmed Payments</small><b>'+paidRows.length+'</b></div>'+
+   '<div class="passbook-stat"><small>Pending Requests</small><b>'+pending.length+'</b></div>'+
+   '<div class="passbook-stat"><small>Pending Request Amount</small><b>'+money(pendingAmount)+'</b></div></div>'+
+   '<div class="passbook-controls"><input id="passbookSearch" type="search" placeholder="Search month, Group, receipt or UTR…">'+
+   '<select id="passbookFilter"><option value="all">All records</option><option value="payment">Confirmed payments</option><option value="pending">Pending requests</option><option value="rejected">Rejected requests</option></select></div>'+
+   '<div id="passbookList"></div>'+
+   '<div class="help-note"><b>Payment Help</b><br>A payment request is not counted as paid until Admin verifies the money received and records/approves it. For any mismatch, contact Aditya Jewellers Admin and share your Member ID, Receipt Number or UTR. Test records are excluded.</div>';
+  const all=[...paidRows,...requests].sort((a,b)=>
+   String(b.paymentDate||b.createdAt||'').localeCompare(String(a.paymentDate||a.createdAt||'')));
+  const list=$('passbookList');
+  function render(){
+   const q=$('passbookSearch').value.trim().toLowerCase(),filter=$('passbookFilter').value;
+   const rows=all.filter(x=>{
+    const state=x.recordType==='payment'?'payment':String(x.status||'').toLowerCase();
+    const hay=[x.groupName,x.groupId,x.paymentMonth,x.paymentDate,x.receiptNo,x.transactionId,x.amount,x.status].join(' ').toLowerCase();
+    return (filter==='all'||filter===state)&&hay.includes(q);
+   });
+   list.innerHTML='';
+   if(!rows.length){list.textContent=all.length?'No records match your search.':'No genuine payment records or payment requests yet.';return;}
+   rows.forEach(x=>{
+    const isPaid=x.recordType==='payment';
+    const state=String(x.status||'').toLowerCase();
+    const label=isPaid?'Confirmed Payment':state==='pending'?'Pending Admin Approval':'Rejected';
+    const cls=isPaid?'':' '+(state==='pending'?'pending':'rejected');
+    const box=document.createElement('div');box.className='passbook-row';
+    box.innerHTML='<div class="passbook-row-head"><div><b>'+money(x.amount)+'</b><div class="muted">'+esc(x.paymentMonth||'Month not specified')+' • '+esc(x.paymentDate||'Date not recorded')+'</div></div><span class="passbook-status'+cls+'">'+label+'</span></div>'+
+     '<div class="row"><span>Group</span><b>'+esc(x.groupName||x.groupId||'—')+'</b></div>'+
+     '<div class="row"><span>Receipt Number</span><b>'+esc(x.receiptNo||'Not generated yet')+'</b></div>'+
+     '<div class="row"><span>Transaction / UTR</span><b>'+esc(x.transactionId||'—')+'</b></div>'+
+     '<div class="row"><span>Shares</span><b>'+Number(x.shares||1)+'</b></div>'+
+     (state==='rejected'?'<div class="muted">Admin note: '+esc(x.rejectionReason||'Please contact Admin for details.')+'</div>':'');
+    const actions=document.createElement('div');actions.className='passbook-actions';
+    if(isPaid){
+     const b=document.createElement('button');b.type='button';b.textContent='Download / Print Receipt';
+     b.onclick=()=>printReceipt(x,m);actions.append(b);
+     const copy=document.createElement('button');copy.type='button';copy.textContent='Copy Receipt Number';
+     copy.onclick=()=>{const val=x.receiptNo||'';if(!val){alert('Receipt number not available.');return;}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(val).then(()=>alert('Receipt number copied.')).catch(()=>alert('Receipt Number: '+val));}else alert('Receipt Number: '+val);};
+     actions.append(copy);
+    }else if(state==='pending'){
+     const note=document.createElement('span');note.className='muted';note.textContent='This request is not included in Total Genuine Paid.';actions.append(note);
+    }
+    box.append(actions);list.append(box);
+   });
+  }
+  $('passbookSearch').addEventListener('input',render);
+  $('passbookFilter').addEventListener('change',render);
+  render();
+  $('paid').textContent=money(total);
+ }catch(e){root.textContent='Payment history error: '+e.message;}
+}
+function showWelcomePopup(m){
+ const key='ajWelcomeShown_'+(currentUser?currentUser.uid:'member');
+ if(sessionStorage.getItem(key)==='1')return;
+ $('welcomeName').textContent='Welcome, '+(m.name||'Member')+'!';
+ const groups=memberships.map(x=>'<div style="padding:7px 0;border-bottom:1px solid #eadbbd"><b>'+esc(x.groupName||x.groupId)+'</b><br><span class="muted">Shares: '+Number(x.shares||1)+' • Lucky Numbers: '+(x.luckyNumbers||[]).map(esc).join(', ')+'</span></div>').join('');
+ $('welcomeDetails').innerHTML='<div><b>Member ID:</b> '+esc(m.memberId||'Assigned by Admin')+'</div><div><b>Mobile:</b> '+esc(m.phone||'—')+'</div>'+(groups||'<div class="muted">Group assignment is pending with Admin.</div>');
+ $('welcomeModal').hidden=false;
+ $('welcomeOk').onclick=()=>{$('welcomeModal').hidden=true;sessionStorage.setItem(key,'1');window.scrollTo({top:0,behavior:'smooth'});};
 }
 async function loadResults(collection,target){
 try{const ids=memberships.map(x=>x.groupId).filter(Boolean);$(target).innerHTML='';
@@ -202,5 +293,5 @@ const w=window.open('','_blank');if(!w){alert('Allow pop-ups to print receipt.')
 const rows=[['Member',m.name],['Member ID',m.memberId||'—'],['Mobile',m.phone],['Group',p.groupName||p.groupId||'Not recorded'],['Amount',money(p.amount)],['Installment Month',p.paymentMonth||'—'],['Date',p.paymentDate],['Receipt',p.receiptNo],['Transaction',p.transactionId||'—']];
 w.document.write('<html><body style="font-family:Arial;padding:25px"><h2>ADITYA JEWELLERS</h2><h3>PAYMENT RECEIPT</h3>'+rows.map(x=>'<p><b>'+esc(x[0])+':</b> '+esc(x[1]||'—')+'</p>').join('')+'<button onclick="window.print()">Print / Save PDF</button></body></html>');w.document.close();
 }
-$('logout').onclick=async()=>{await auth.signOut();location.href='index.html';};
+$('logout').onclick=async()=>{if(currentUser)sessionStorage.removeItem('ajWelcomeShown_'+currentUser.uid);await auth.signOut();location.href='index.html';};
 </script></body></html>
