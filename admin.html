@@ -5,7 +5,7 @@ async function ensureMemberId(userDoc){
   if(current)return current;
   const users=await db.collection('users').get();
   let highest=0;
-  users.forEach(d=>{const id=String(d.data().memberId||'');const m=id.match(/^AJ-(\\d+)$/);if(m)highest=Math.max(highest,Number(m[1]));});
+  users.forEach(d=>{const id=String(d.data().memberId||'');const m=id.match(/^AJ-(\d+)$/);if(m)highest=Math.max(highest,Number(m[1]));});
   const counter=db.collection('counters').doc('memberId');
   return await db.runTransaction(async tx=>{
     const fresh=await tx.get(userDoc.ref);
