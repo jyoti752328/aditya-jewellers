@@ -69,6 +69,11 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    match /schemeSettings/{settingsId} {
+      allow read: if isAdmin() || signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
     match /counters/{counterId} {
       allow read, write: if isAdmin();
     }

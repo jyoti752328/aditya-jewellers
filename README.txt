@@ -115,3 +115,6 @@ Replace the matching files in GitHub with the files in this ZIP. Publish the
 included Firestore Rules in Firebase Console (GitHub Pages does not publish
 Firestore Rules). These files have been syntax-checked, but live Firebase
 authentication, rules, payment and draw flows still require testing.
+
+
+NEW MEMBER ACCOUNT FEATURES (Dec 2026): Admin can save scheme start month, collection window (default 20-25), monthly draw day (default 25), and first draw start date. Member account displays calendar and per-month paid/pending amounts. Admin payment entry now includes Installment Month; old records fall back to payment date month. Update Firestore Rules from this package to allow schemeSettings.
