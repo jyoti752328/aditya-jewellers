@@ -15,7 +15,7 @@
 <div id="app" class="hidden">
 <section class="card"><button id="logout" class="secondary" type="button">Logout</button><h3>Create Offline Member Profile</h3><p class="muted">Create a record for an existing offline customer. Leave all Group fields blank if the customer is intentionally unassigned. Member ID must be unique.</p>
 <input id="name" placeholder="Customer full name" autocomplete="name"><input id="phone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"><input id="memberId" placeholder="Auto-generated Member ID" readonly>
-<div class="two"><select id="groupName"><option value="">Select Group (optional)</option></select><input id="groupId" placeholder="Group ID (auto-filled)" readonly></div><div class="two"><input id="shares" type="number" min="1" max="100" placeholder="Shares (optional)"><input id="lucky" placeholder="Lucky numbers (e.g. 1)"></div><input id="monthlyAmount" type="number" min="1" placeholder="Monthly installment amount (₹)">
+<div class="two"><select id="groupName"><option value="">Select Group (optional)</option></select><input id="groupId" placeholder="Group ID (auto-filled)" readonly></div><div class="two"><input id="shares" type="number" min="1" max="100" placeholder="Shares (optional)"><input id="lucky" placeholder="Lucky numbers (e.g. 1)"></div><input id="monthlyAmount" value="₹3,000 per share" readonly placeholder="Auto-calculated: shares × ₹3,000">
 <div class="notice">Unassigned profiles are allowed. Do not enter a Group, shares or lucky numbers unless the assignment is confirmed by Admin.</div><button id="createOffline" type="button">Save Offline Member</button><p class="status" id="createMsg"></p></section>
 <section class="card"><h3>Record Offline Payment</h3><p class="muted">Scheme installments can be recorded only after the offline member has a valid Group assignment.</p><input id="payPhone" inputmode="numeric" maxlength="10" placeholder="Offline member mobile number"><input id="payAmount" type="number" min="1" step="0.01" placeholder="Amount received (₹)"><label>Payment date</label><input id="payDate" type="date"><label>Installment month</label><input id="payMonth" type="month"><input id="payTxn" placeholder="Cash / UTR / transaction note"><label><input id="payTest" class="inline" type="checkbox">Test payment (excluded from totals)</label><button id="saveOfflinePayment" type="button">Save Offline Payment &amp; Receipt No.</button><p class="status" id="payMsg"></p><div id="receiptPreview"></div></section>
 
@@ -30,7 +30,7 @@
 <input id="editMemberId" placeholder="Member ID e.g. AJ-0099">
 <input id="editGroupName" placeholder="Group name">
 <input id="editGroupId" placeholder="Exact Group document ID">
-<input id="editShares" type="number" min="1" placeholder="Shares"><input id="editMonthlyAmount" type="number" min="1" placeholder="Monthly installment amount (₹)">
+<input id="editShares" type="number" min="1" placeholder="Shares"><input id="editMonthlyAmount" value="₹3,000 per share" readonly placeholder="Auto-calculated: shares × ₹3,000">
 <input id="editLucky" placeholder="Lucky numbers separated by commas">
 <button id="saveEdit" type="button">Update Existing Profile</button>
 </div>
@@ -85,7 +85,7 @@ async function validateGroupAssignment({groupId,groupName,shares,luckyNumbers}){
  return {groupId,groupName:actualName,shares,luckyNumbers};
 }
 $('createOffline').onclick=async()=>{const b=$('createOffline');b.disabled=true;setMsg('createMsg','Saving offline profile…',true);try{
- makeAutoMemberId();const name=$('name').value.trim(),phone=$('phone').value.trim(),memberId=$('memberId').value.trim(),groupId=$('groupId').value.trim(),groupName=$('groupName').value.trim(),shares=$('shares').value.trim()===''?0:Number($('shares').value),luckyNumbers=parseLucky($('lucky').value),monthlyAmount=$('monthlyAmount').value.trim()===''?0:Number($('monthlyAmount').value);
+ makeAutoMemberId();const name=$('name').value.trim(),phone=$('phone').value.trim(),memberId=$('memberId').value.trim(),groupId=$('groupId').value.trim(),groupName=$('groupName').value.trim(),shares=$('shares').value.trim()===''?0:Number($('shares').value),luckyNumbers=parseLucky($('lucky').value),monthlyAmount=shares*3000;
  if(name.length<2||!/^[0-9]{10}$/.test(phone))throw Error('Enter name and valid 10-digit mobile number.');
  if(groupId&&(!memberId||!/^([A-Z0-9]+)-\d{4,}$/.test(memberId)))throw Error('Select Group and enter a numeric Lucky Number to generate Member ID.');
  const assignment=await validateGroupAssignment({groupId,groupName,shares,luckyNumbers});
@@ -97,7 +97,7 @@ $('createOffline').onclick=async()=>{const b=$('createOffline');b.disabled=true;
  if(!offlineDup.empty||!userDup.empty)throw Error('This mobile already has a profile. Search existing records instead of creating a duplicate.');
  if(!idOffline.empty||!idUsers.empty)throw Error('This Member ID is already in use.');
  const ref=db.collection('offlineMembers').doc();
- if(assignment&&(!Number.isFinite(monthlyAmount)||monthlyAmount<=0))throw Error('Enter this customer monthly installment amount.');
+ 
  const data={name,phone,memberId,groupId:assignment?.groupId||null,groupName:assignment?.groupName||null,shares:assignment?.shares||null,luckyNumbers:assignment?.luckyNumbers||[],monthlyAmount:assignment?monthlyAmount:null,status:'offline',createdAt:serverTime(),createdBy:auth.currentUser.uid};
  await ref.set(data);setMsg('createMsg','Offline profile saved successfully. Profile ID: '+ref.id+(assignment?' • Group: '+assignment.groupName:' • Unassigned — no Group was added.'),true);
  ['name','phone','memberId','groupName','groupId','shares','lucky','monthlyAmount'].forEach(id=>$(id).value='');
@@ -149,7 +149,7 @@ $('loadEdit').onclick = async () => {
     $('editGroupName').value = m.groupName || '';
     $('editGroupId').value = m.groupId || '';
     $('editShares').value = m.shares || '';
-    $('editMonthlyAmount').value = m.monthlyAmount || '';
+    $('editMonthlyAmount').value = '₹3,000 per share • Total ₹' + (Number(m.shares||0)*3000).toLocaleString('en-IN');
     $('editLucky').value = (m.luckyNumbers || []).join(', ');
 
     $('editSummary').textContent =
@@ -179,7 +179,7 @@ $('saveEdit').onclick = async () => {
     const groupName = $('editGroupName').value.trim();
     const shares = Number($('editShares').value);
     const luckyNumbers = parseLucky($('editLucky').value);
-    const monthlyAmount = Number($('editMonthlyAmount').value);
+    const monthlyAmount = shares * 3000;
 
     if (name.length < 2 || !/^AJ-\d{4,}$/.test(memberId))
       throw Error('Enter valid name and Member ID.');
@@ -187,8 +187,7 @@ $('saveEdit').onclick = async () => {
     const assignment = await validateGroupAssignment({
       groupId, groupName, shares, luckyNumbers
     });
-    if (assignment && (!Number.isFinite(monthlyAmount) || monthlyAmount <= 0))
-      throw Error('Enter this customer monthly installment amount.');
+    
 
     const ref = db.collection('offlineMembers').doc(editingOfflineId);
     const old = await ref.get();
