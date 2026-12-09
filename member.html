@@ -93,7 +93,7 @@ footer{text-align:center;padding:20px;background:#35101b;color:#f1d58e}
 }
 .detail-page[hidden],#memberMenu[hidden]{display:none}
 </style>
-</head>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#35101b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Aditya Jewellers"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="icons/aditya-icon.svg"></head>
 <body>
 <header>
  <div class="top">
@@ -545,7 +545,7 @@ function printReceipt(p,m){
  ];
  w.document.write('<html><body style="font-family:Arial;padding:25px"><h2>ADITYA JEWELLERS</h2><h3>PAYMENT RECEIPT</h3>'+
   rows.map(x=>'<p><b>'+esc(x[0])+':</b> '+esc(x[1]||'—')+'</p>').join('')+
-  '<button onclick="window.print()">Print / Save PDF</button></body></html>');
+  '<button onclick="window.print()">Print / Save PDF</button><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(err=>console.error("App setup:",err)));}</script></body></html>');
  w.document.close();
 }
 
