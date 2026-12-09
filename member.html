@@ -224,13 +224,15 @@ $('payNowTop').addEventListener('click',()=>{
  if(tile)tile.click();
 });
 
+let memberLoadFinished=false;
+const memberLoadWatch=setTimeout(()=>{if(!memberLoadFinished&&$('name').textContent==='Loading account…')$('status').textContent='Still waiting for Firebase account data. Check internet connection, then refresh once. If this continues, send this message to Admin.';},12000);
 auth.onAuthStateChanged(async u=>{
- if(!u){$('status').textContent='Please login from homepage.';return;}
+ if(!u){memberLoadFinished=true;clearTimeout(memberLoadWatch);$('status').textContent='Please login from homepage.';return;}
  try{
-  const ref=db.collection('users').doc(u.uid),p=await ref.get();
+  const ref=db.collection('users').doc(u.uid),p=await Promise.race([ref.get(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Firebase did not respond while loading your profile. Please check internet and refresh.')),15000))]);
   if(!p.exists||p.data().role!=='member'||p.data().status==='inactive')
    throw Error('Active member profile not found.');
-  const m=p.data();currentUser=u;
+  const m=p.data();currentUser=u;memberLoadFinished=true;clearTimeout(memberLoadWatch);
   $('name').textContent=m.name||'Member';
   $('mid').textContent=m.memberId||'Assigned by Admin';
   $('phone').textContent=m.phone||'—';
@@ -253,6 +255,7 @@ auth.onAuthStateChanged(async u=>{
   ]);
   showWelcomePopup(m);
  }catch(e){
+  memberLoadFinished=true;clearTimeout(memberLoadWatch);
   $('status').textContent=e.message;
   $('groups').textContent='Unable to load groups.';
  }
