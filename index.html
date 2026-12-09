@@ -18,8 +18,7 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
  if(!/^\d{10}$/.test(phone))throw Error("Enter a valid 10-digit mobile number.");
  if(pw.length<6)throw Error("Password must be at least 6 characters.");
  if(pw!==confirm)throw Error("Passwords do not match.");
- const existing=await db.collection("users").where("phone","==",phone).limit(1).get();
- if(!existing.empty)throw Error("This mobile number is already registered. Please login or contact Admin.");
+ // Do not query the users collection here: member security rules intentionally prevent listing other members. Firebase Auth enforces unique login email/phone alias.
  const credential=await auth.createUserWithEmailAndPassword(emailFor(phone),pw);
  try{await db.collection("users").doc(credential.user.uid).set({name,phone,role:"member",status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
  catch(writeError){try{await credential.user.delete();}catch(_){}throw writeError;}
