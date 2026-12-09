@@ -239,7 +239,7 @@ auth.onAuthStateChanged(async u=>{
   let shares=0,monthly=0;
   memberships.forEach(x=>{
    shares+=Number(x.shares||1);
-   monthly+=Number(x.shares||1)*3000;
+   monthly+=Number(x.monthlyAmount||Number(x.shares||1)*3000);
   });
   $('shares').textContent=shares;$('monthly').textContent=money(monthly);
   $('status').textContent=memberships.length?
@@ -266,7 +266,7 @@ function renderGroups(){
   const nums=(m.luckyNumbers||[]).map(n=>'<span class="pill">Lucky No. '+esc(n)+'</span>').join('');
   div.innerHTML='<h3>'+esc(m.groupName||m.groupId)+'</h3>'+
    '<div class="row"><span>Shares</span><b>'+Number(m.shares||1)+'</b></div>'+
-   '<div class="row"><span>Monthly installment</span><b>'+money(Number(m.shares||1)*3000)+'</b></div>'+
+   '<div class="row"><span>Monthly installment</span><b>'+money(Number(m.monthlyAmount||Number(m.shares||1)*3000))+'</b></div>'+
    '<div><b>Lucky Numbers</b><div>'+nums+'</div></div>'+
    '<p><a class="btn" href="upi-member.html?group='+encodeURIComponent(m.groupId)+'">Pay this Group</a></p>';
   root.append(div);
@@ -342,7 +342,7 @@ async function loadDuesSummary(u){
   for(const m of memberships){
    const gs=await db.collection('groups').doc(m.groupId).get(),gd=gs.exists?gs.data():{};
    if(!gd.schemeStartMonth)continue;
-   const monthlyDue=Number(m.shares||1)*3000,duration=Math.max(1,Math.min(60,Number(gd.durationMonths||20)));
+   const monthlyDue=Number(m.monthlyAmount||Number(m.shares||1)*3000),duration=Math.max(1,Math.min(60,Number(gd.durationMonths||20)));
    const fromDay=Math.max(1,Math.min(28,Number(gd.collectionFromDay||20))),untilDay=Math.max(fromDay,Math.min(31,Number(gd.collectionToDay||25)));
    let [year,month]=String(gd.schemeStartMonth).split('-').map(Number);
    for(let i=0;i<duration;i++){
