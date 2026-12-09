@@ -545,7 +545,7 @@ function printReceipt(p,m){
  ];
  w.document.write('<html><body style="font-family:Arial;padding:25px"><h2>ADITYA JEWELLERS</h2><h3>PAYMENT RECEIPT</h3>'+
   rows.map(x=>'<p><b>'+esc(x[0])+':</b> '+esc(x[1]||'—')+'</p>').join('')+
-  '<button onclick="window.print()">Print / Save PDF</button><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(err=>console.error("App setup:",err)));}</script></body></html>');
+  '<button onclick="window.print()">Print / Save PDF</button><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(err=>console.error("App setup:",err)));}<\/script></body></html>');
  w.document.close();
 }
 
