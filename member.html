@@ -217,11 +217,9 @@ function setupMemberPages(){
 }
 setupMemberPages();
 
-/* NEW PAY NOW BUTTON ACTION */
+/* PAY NOW: open the secure Group payment page directly */
 $('payNowTop').addEventListener('click',()=>{
- const tile=[...$('menuGrid').querySelectorAll('button')]
-  .find(b=>b.textContent.includes('Paid & Pending Details'));
- if(tile)tile.click();
+ location.href='upi-member.html';
 });
 
 let memberLoadFinished=false;
