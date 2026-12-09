@@ -15,7 +15,7 @@ const emailFor=x=>x.includes("@")?x.toLowerCase():x+"@adityajewellers.in";
 $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
  const name=$("regName").value.trim(),phone=$("regPhone").value.trim(),pw=$("regPassword").value,confirm=$("regConfirm").value;
  if(name.length<2)throw Error("Enter your full name.");
- if(!/^\\d{10}$/.test(phone))throw Error("Enter a valid 10-digit mobile number.");
+ if(!/^\d{10}$/.test(phone))throw Error("Enter a valid 10-digit mobile number.");
  if(pw.length<6)throw Error("Password must be at least 6 characters.");
  if(pw!==confirm)throw Error("Passwords do not match.");
  const existing=await db.collection("users").where("phone","==",phone).limit(1).get();
