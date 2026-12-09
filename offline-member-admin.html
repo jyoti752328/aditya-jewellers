@@ -18,7 +18,26 @@
 <div class="two"><input id="groupName" placeholder="Group name (optional)"><input id="groupId" placeholder="Exact Group document ID (optional)"></div><div class="two"><input id="shares" type="number" min="1" max="100" placeholder="Shares (optional)"><input id="lucky" placeholder="Lucky numbers separated by commas"></div>
 <div class="notice">Unassigned profiles are allowed. Do not enter a Group, shares or lucky numbers unless the assignment is confirmed by Admin.</div><button id="createOffline" type="button">Save Offline Member</button><p class="status" id="createMsg"></p></section>
 <section class="card"><h3>Record Offline Payment</h3><p class="muted">Scheme installments can be recorded only after the offline member has a valid Group assignment.</p><input id="payPhone" inputmode="numeric" maxlength="10" placeholder="Offline member mobile number"><input id="payAmount" type="number" min="1" step="0.01" placeholder="Amount received (₹)"><label>Payment date</label><input id="payDate" type="date"><label>Installment month</label><input id="payMonth" type="month"><input id="payTxn" placeholder="Cash / UTR / transaction note"><label><input id="payTest" class="inline" type="checkbox">Test payment (excluded from totals)</label><button id="saveOfflinePayment" type="button">Save Offline Payment &amp; Receipt No.</button><p class="status" id="payMsg"></p><div id="receiptPreview"></div></section>
-<section class="card"><h3>Link Offline Profile to Registered Customer</h3><p class="muted">Customer must register first using the same mobile number. Linking preserves the existing Member ID and any assigned Group details. Offline payment documents are copied into the member's normal payment history with the same document IDs and receipt numbers.</p><div class="danger"><b>Data protection:</b> Offline payment records are retained as an archive. This tool does not delete them. Payments are copied in batches of up to 400 and verified before the account is activated. If interrupted, run Link again with the same mobile to safely resume.</div><input id="linkPhone" inputmode="numeric" maxlength="10" placeholder="Registered 10-digit mobile number"><button id="linkAccount" type="button">Find &amp; Link / Resume Linking</button><p class="status" id="linkMsg"></p></section>
+
+<section class="card">
+<h3>Edit Offline Member / Assign Group</h3>
+<p class="muted">Find an existing offline member and update the same profile.</p>
+<input id="editPhone" inputmode="numeric" maxlength="10" placeholder="Existing 10-digit mobile number">
+<button id="loadEdit" type="button">Find Member</button>
+<div id="editForm" class="hidden">
+<p class="notice" id="editSummary"></p>
+<input id="editName" placeholder="Customer full name">
+<input id="editMemberId" placeholder="Member ID e.g. AJ-0099">
+<input id="editGroupName" placeholder="Group name">
+<input id="editGroupId" placeholder="Exact Group document ID">
+<input id="editShares" type="number" min="1" placeholder="Shares">
+<input id="editLucky" placeholder="Lucky numbers separated by commas">
+<button id="saveEdit" type="button">Update Existing Profile</button>
+</div>
+<p class="status" id="editMsg"></p>
+</section>
+
+ <section class="card"><h3>Link Offline Profile to Registered Customer</h3><p class="muted">Customer must register first using the same mobile number. Linking preserves the existing Member ID and any assigned Group details. Offline payment documents are copied into the member's normal payment history with the same document IDs and receipt numbers.</p><div class="danger"><b>Data protection:</b> Offline payment records are retained as an archive. This tool does not delete them. Payments are copied in batches of up to 400 and verified before the account is activated. If interrupted, run Link again with the same mobile to safely resume.</div><input id="linkPhone" inputmode="numeric" maxlength="10" placeholder="Registered 10-digit mobile number"><button id="linkAccount" type="button">Find &amp; Link / Resume Linking</button><p class="status" id="linkMsg"></p></section>
 <section class="card"><h3>Find Offline Members</h3><input id="searchPhone" inputmode="numeric" maxlength="10" placeholder="Search by mobile number"><button id="searchOffline" type="button">Search</button><div id="results"></div></section>
 </div></main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -91,7 +110,120 @@ async function copyOfflinePaymentsToMain({offlineDocs,userDoc,member}){
   setMsg('linkMsg','Copied and verified '+Math.min(start+slice.length,offlineDocs.length)+' of '+offlineDocs.length+' offline payment(s)…',true);
  }
 }
-$('linkAccount').onclick=async()=>{const b=$('linkAccount');b.disabled=true;setMsg('linkMsg','Checking offline and registered account records…',true);try{
+
+let editingOfflineId = null;
+
+$('loadEdit').onclick = async () => {
+  const b = $('loadEdit');
+  b.disabled = true;
+  try {
+    const phone = $('editPhone').value.trim();
+    if (!/^\d{10}$/.test(phone))
+      throw Error('Enter valid 10-digit mobile number.');
+
+    const d = await getUniqueOfflineMember(phone);
+    const m = d.data();
+    editingOfflineId = d.id;
+
+    $('editName').value = m.name || '';
+    $('editMemberId').value = m.memberId || '';
+    $('editGroupName').value = m.groupName || '';
+    $('editGroupId').value = m.groupId || '';
+    $('editShares').value = m.shares || '';
+    $('editLucky').value = (m.luckyNumbers || []).join(', ');
+
+    $('editSummary').textContent =
+      'Found: ' + m.name + ' • ' + m.memberId;
+
+    $('editForm').classList.remove('hidden');
+    setMsg('editMsg', 'Member found. Check details.', true);
+  } catch (e) {
+    editingOfflineId = null;
+    $('editForm').classList.add('hidden');
+    setMsg('editMsg', 'Error: ' + e.message);
+  } finally {
+    b.disabled = false;
+  }
+};
+
+$('saveEdit').onclick = async () => {
+  const b = $('saveEdit');
+  b.disabled = true;
+  try {
+    if (!editingOfflineId)
+      throw Error('First find an existing member.');
+
+    const name = $('editName').value.trim();
+    const memberId = $('editMemberId').value.trim();
+    const groupId = $('editGroupId').value.trim();
+    const groupName = $('editGroupName').value.trim();
+    const shares = Number($('editShares').value);
+    const luckyNumbers = parseLucky($('editLucky').value);
+
+    if (name.length < 2 || !/^AJ-\d{4,}$/.test(memberId))
+      throw Error('Enter valid name and Member ID.');
+
+    const assignment = await validateGroupAssignment({
+      groupId, groupName, shares, luckyNumbers
+    });
+
+    const ref = db.collection('offlineMembers').doc(editingOfflineId);
+    const old = await ref.get();
+
+    if (!old.exists) throw Error('Member profile not found.');
+    if (old.data().status === 'linked')
+      throw Error('This profile is already linked. Use main Admin Dashboard.');
+
+    const [sameOffline, sameUsers] = await Promise.all([
+      db.collection('offlineMembers').where('memberId', '==', memberId).get(),
+      db.collection('users').where('memberId', '==', memberId).get()
+    ]);
+
+    if (sameOffline.docs.some(d => d.id !== editingOfflineId) ||
+        !sameUsers.empty)
+      throw Error('This Member ID is already in use.');
+
+    if (assignment) {
+      const groupMembers = await db.collection('offlineMembers')
+        .where('groupId', '==', groupId).get();
+
+      for (const d of groupMembers.docs) {
+        if (d.id === editingOfflineId) continue;
+        const other = d.data();
+        if (other.status !== 'linked' &&
+            (other.luckyNumbers || []).some(n =>
+              luckyNumbers.includes(String(n))))
+          throw Error('Lucky number already assigned in this Group.');
+      }
+    }
+
+    await ref.update({
+      name,
+      memberId,
+      groupId: assignment ? assignment.groupId : null,
+      groupName: assignment ? assignment.groupName : null,
+      shares: assignment ? assignment.shares : null,
+      luckyNumbers: assignment ? assignment.luckyNumbers : [],
+      updatedAt: serverTime(),
+      updatedBy: auth.currentUser.uid
+    });
+
+    setMsg('editMsg',
+      'Profile updated successfully: ' + memberId +
+      (assignment ? ' • ' + assignment.groupName +
+        ' • Lucky: ' + assignment.luckyNumbers.join(', ')
+       : ' • Unassigned'),
+      true
+    );
+
+  } catch (e) {
+    setMsg('editMsg', 'Update failed: ' + e.message);
+  } finally {
+    b.disabled = false;
+  }
+};
+
+ $('linkAccount').onclick=async()=>{const b=$('linkAccount');b.disabled=true;setMsg('linkMsg','Checking offline and registered account records…',true);try{
  const phone=$('linkPhone').value.trim();if(!/^\d{10}$/.test(phone))throw Error('Enter a valid 10-digit mobile number.');
  const od=await getUniqueOfflineMember(phone),m=od.data(),ud=await getUniqueUser(phone),u=ud.data();
  if(m.status==='linked'&&m.linkedUid&&m.linkedUid!==ud.id)throw Error('This offline profile is already linked to a different account. No changes made.');
