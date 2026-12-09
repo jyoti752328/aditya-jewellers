@@ -69,6 +69,13 @@ $('logout').onclick=()=>auth.signOut();
 function parseLucky(raw){return raw.split(',').map(x=>x.trim()).filter(Boolean);}
 async function getUniqueOfflineMember(phone){const q=await db.collection('offlineMembers').where('phone','==',phone).limit(2).get();if(q.size!==1)throw Error(q.empty?'Offline member not found.':'Duplicate offline profiles found for this mobile. Contact Admin to resolve duplicates.');return q.docs[0];}
 async function getUniqueUser(phone){const q=await db.collection('users').where('phone','==',phone).limit(2).get();if(q.size!==1)throw Error(q.empty?'Registered account not found. Customer must register first.':'Duplicate registered accounts found for this mobile. Contact Admin to resolve duplicates.');return q.docs[0];}
+async function ensureLuckyNumbersAvailable(groupId,luckyNumbers,excludeOfflineId=null){
+ const wanted=new Set(luckyNumbers.map(n=>String(Number(n))));
+ const offline=await db.collection('offlineMembers').where('groupId','==',groupId).get();
+ for(const d of offline.docs){if(d.id===excludeOfflineId)continue;const m=d.data();if((m.luckyNumbers||[]).some(n=>wanted.has(String(Number(n)))))throw Error('Lucky Number '+(m.luckyNumbers||[]).find(n=>wanted.has(String(Number(n))))+' is already assigned in this Group. Choose another number.');}
+ const memberships=await db.collectionGroup('memberships').where('groupId','==',groupId).get();
+ for(const d of memberships.docs){if(excludeOfflineId&&d.id===excludeOfflineId)continue;const m=d.data();if((m.luckyNumbers||[]).some(n=>wanted.has(String(Number(n)))))throw Error('One of these Lucky Numbers is already assigned to a registered member in this Group. Choose another number.');}
+}
 async function validateGroupAssignment({groupId,groupName,shares,luckyNumbers}){
  const any=!!(groupId||groupName||shares||luckyNumbers.length);
  if(!any)return null;
@@ -82,6 +89,7 @@ $('createOffline').onclick=async()=>{const b=$('createOffline');b.disabled=true;
  if(name.length<2||!/^[0-9]{10}$/.test(phone))throw Error('Enter name and valid 10-digit mobile number.');
  if(groupId&&(!memberId||!/^([A-Z0-9]+)-\d{4,}$/.test(memberId)))throw Error('Select Group and enter a numeric Lucky Number to generate Member ID.');
  const assignment=await validateGroupAssignment({groupId,groupName,shares,luckyNumbers});
+ if(assignment)await ensureLuckyNumbersAvailable(groupId,luckyNumbers);
  const [offlineDup,userDup,idOffline,idUsers]=await Promise.all([
   db.collection('offlineMembers').where('phone','==',phone).limit(1).get(),db.collection('users').where('phone','==',phone).limit(1).get(),
   db.collection('offlineMembers').where('memberId','==',memberId).limit(1).get(),db.collection('users').where('memberId','==',memberId).limit(1).get()
@@ -197,14 +205,7 @@ $('saveEdit').onclick = async () => {
       const groupMembers = await db.collection('offlineMembers')
         .where('groupId', '==', groupId).get();
 
-      for (const d of groupMembers.docs) {
-        if (d.id === editingOfflineId) continue;
-        const other = d.data();
-        if (other.status !== 'linked' &&
-            (other.luckyNumbers || []).some(n =>
-              luckyNumbers.includes(String(n))))
-          throw Error('Lucky number already assigned in this Group.');
-      }
+      await ensureLuckyNumbersAvailable(groupId,luckyNumbers,editingOfflineId);
     }
 
     await ref.update({
