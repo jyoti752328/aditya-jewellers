@@ -1,94 +1,139 @@
+
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.uid == 'XfGHOAvHmgaJiMgZcf989LoMQE22'; }
-    function isMemberOf(groupId) {
-      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(groupId));
+
+    function signedIn() {
+      return request.auth != null;
     }
+
+    function isAdmin() {
+      return signedIn()
+        && request.auth.uid == 'XfGHOAvHmgaJiMgZcf989LoMQE22';
+    }
+
+    function isMemberOf(groupId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(groupId));
+    }
+
     function validInviteRedemption(uid, token) {
       return token is string
         && getAfter(/databases/$(database)/documents/memberInvites/$(token)).data.status == 'used'
-        && getAfter(/databases/$(database)/documents/memberInvites/$(token)).data.redeemedBy == 
-uid
+        && getAfter(/databases/$(database)/documents/memberInvites/$(token)).data.redeemedBy == uid
         && getAfter(/databases/$(database)/documents/memberInvites/$(token)).data.phone == request.resource.data.phone
         && getAfter(/databases/$(database)/documents/memberInvites/$(token)).data.name == request.resource.data.name
         && getAfter(/databases/$(database)/documents/memberInvites/$(token)).data.memberId == request.resource.data.memberId;
     }
 
     match /users/{uid} {
-      allow create: if signedIn() && request.auth.uid == uid
+      allow create: if signedIn()
+        && request.auth.uid == uid
         && request.resource.data.role == 'member'
         && request.resource.data.phone is string
         && request.resource.data.phone.matches('^[0-9]{10}$')
         && request.resource.data.name is string
-        && request.resource.data.createdAt is 
-timestamp
+        && request.resource.data.createdAt is timestamp
         && (
-          (request.resource.data.status == 'pending'
-            && request.resource.data.keys().hasOnly(['name','phone','role','status','createdAt']))
+          (
+            request.resource.data.status == 'pending'
+            && request.resource.data.keys().hasOnly([
+              'name', 'phone', 'role', 'status', 'createdAt'
+            ])
+          )
           ||
-          (request.resource.data.status == 'active'
+          (
+            request.resource.data.status == 'active'
             && request.resource.data.invitedByAdmin == true
             && request.resource.data.inviteToken is string
-            && request.resource.data.keys().hasOnly(['name','phone','memberId','role','status','createdAt','invitedByAdmin','inviteToken'])
-            && validInviteRedemption(uid, request.resource.data.inviteToken))
+            && request.resource.data.keys().hasOnly([
+              'name', 'phone', 'memberId', 'role', 'status',
+              'createdAt', 'invitedByAdmin', 'inviteToken'
+            ])
+            && validInviteRedemption(uid, request.resource.data.inviteToken)
+          )
         );
-      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+
+      allow read: if isAdmin()
+        || (signedIn() && request.auth.uid == uid);
+
       allow update, delete: if isAdmin();
 
       match /memberships/{membershipId} {
-        allow read: if isAdmin() || (signedIn() && request.auth.uid == 
-uid);
-        allow create: if isAdmin() || (signedIn() && request.auth.uid == uid
-          && request.resource.data.groupId == membershipId
-          && request.resource.data.status == 'active'
-          && request.resource.data.shares is int
-          && request.resource.data.shares >= 1 && request.resource.data.shares <= 100
-          && request.resource.data.luckyNumbers is list
-          && request.resource.data.luckyNumbers.size() == request.resource.data.shares
-          && request.resource.data.inviteToken is string
-          && getAfter(/databases/$(database)/documents/memberInvites/$(request.resource.data.inviteToken)).data.status == 'used'
-          && getAfter(/databases/$(database)/documents/memberInvites/$(request.resource.data.inviteToken)).data.redeemedBy == uid
-          && getAfter(/databases/$(database)/documents/memberInvites/$(request.resource.data.inviteToken)).data.groupId == 
-membershipId
-          && getAfter(/databases/$(database)/documents/memberInvites/$(request.resource.data.inviteToken)).data.shares == request.resource.data.shares
-          && getAfter(/databases/$(database)/documents/memberInvites/$(request.resource.data.inviteToken)).data.luckyNumbers == request.resource.data.luckyNumbers);
+        allow read: if isAdmin()
+          || (signedIn() && request.auth.uid == uid);
+
+        allow create: if isAdmin()
+          || (
+            signedIn()
+            && request.auth.uid == uid
+            && request.resource.data.groupId == membershipId
+            && request.resource.data.status == 'active'
+            && request.resource.data.shares is int
+            && request.resource.data.shares >= 1
+            && request.resource.data.shares <= 100
+            && request.resource.data.luckyNumbers is list
+            && request.resource.data.luckyNumbers.size() == request.resource.data.shares
+            && request.resource.data.inviteToken is string
+            && getAfter(/databases/$(database)/documents/memberInvites/$(request.resource.data.inviteToken)).data.status == 'used'
+            && getAfter(/databases/$(database)/documents/memberInvites/$(request.resource.data.inviteToken)).data.redeemedBy == uid
+            && getAfter(/databases/$(database)/documents/memberInvites/$(request.resource.data.inviteToken)).data.groupId == membershipId
+            && getAfter(/databases/$(database)/documents/memberInvites/$(request.resource.data.inviteToken)).data.shares == request.resource.data.shares
+            && getAfter(/databases/$(database)/documents/memberInvites/$(request.resource.data.inviteToken)).data.luckyNumbers == request.resource.data.luckyNumbers
+          );
+
         allow update: if isAdmin();
         allow delete: if isAdmin();
       }
     }
 
     match /memberInvites/{token} {
-      allow get: if isAdmin() || (resource.data.status == 'unused' && resource.data.expiresAt > request.time);
+      allow get: if isAdmin()
+        || (
+          resource.data.status == 'unused'
+          && resource.data.expiresAt > request.time
+        );
+
       allow list: if isAdmin();
+
       allow create: if isAdmin()
         && request.resource.data.status == 'unused'
-        && request.resource.data.phone is 
-string
+        && request.resource.data.phone is string
         && request.resource.data.phone.matches('^[0-9]{10}$')
         && request.resource.data.shares is int
-        && request.resource.data.shares >= 1 && request.resource.data.shares <= 100
+        && request.resource.data.shares >= 1
+        && request.resource.data.shares <= 100
         && request.resource.data.luckyNumbers is list
         && request.resource.data.luckyNumbers.size() == request.resource.data.shares;
-      allow update: if isAdmin() || (signedIn()
-        && resource.data.status == 'unused'
-        && resource.data.expiresAt > request.time
-        && request.resource.data.status == 'used'
-        && request.resource.data.redeemedBy == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','redeemedBy','redeemedAt']));
+
+      allow update: if isAdmin()
+        || (
+          signedIn()
+          && resource.data.status == 'unused'
+          && resource.data.expiresAt > request.time
+          && request.resource.data.status == 'used'
+          && request.resource.data.redeemedBy == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'redeemedBy', 'redeemedAt'
+          ])
+        );
+
       allow delete: if isAdmin();
     }
 
     match /groups/{groupId} {
-      allow read: if isAdmin() || 
-isMemberOf(groupId);
+      allow read: if isAdmin() || isMemberOf(groupId);
       allow create, update, delete: if isAdmin();
     }
+
     match /payments/{paymentId} {
-      allow read: if isAdmin() || (signedIn() && resource.data.memberUid == request.auth.uid);
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.memberUid == request.auth.uid);
+
       allow create, update, delete: if isAdmin();
     }
+
     match /paymentRequests/{requestId} {
       allow create: if signedIn()
         && request.resource.data.memberUid == request.auth.uid
@@ -99,26 +144,50 @@ isMemberOf(groupId);
         && request.resource.data.groupId is string
         && isMemberOf(request.resource.data.groupId)
         && request.resource.data.transactionId is string
-        && request.resource.data.transactionId.size() >= 
-6
-        && request.resource.data.keys().hasOnly(['memberUid','memberName','phone','groupId','groupName','shares','amount','transactionId','paymentDate','status','createdAt']);
-      allow read: if isAdmin() || (signedIn() && resource.data.memberUid == request.auth.uid);
+        && request.resource.data.transactionId.size() >= 6
+        && request.resource.data.keys().hasOnly([
+          'memberUid', 'memberName', 'phone', 'groupId',
+          'groupName', 'shares', 'amount', 'transactionId',
+          'paymentDate', 'status', 'createdAt'
+        ]);
+
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.memberUid == request.auth.uid);
+
       allow update, delete: if isAdmin();
     }
+
     match /drawwinners/{drawId} {
       allow read: if isAdmin() || isMemberOf(resource.data.groupId);
       allow create, update, delete: if isAdmin();
     }
+
     match /coupons/{couponId} {
       allow read: if isAdmin() || isMemberOf(resource.data.groupId);
       allow create, update, delete: if isAdmin();
     }
+
     match /schemeSettings/{settingsId} {
       allow read: if isAdmin() || signedIn();
-      allow create, update, delete: if 
-isAdmin();
+      allow create, update, delete: if isAdmin();
     }
-    match /{path=**}/memberships/{membershipId} { allow read: if isAdmin(); }
-    match /counters/{counterId} { allow read, write: if isAdmin(); }
+
+    match /{path=**}/memberships/{membershipId} {
+      allow read: if isAdmin();
+    }
+
+    match /counters/{counterId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Offline Members - Admin only
+    match /offlineMembers/{offlineMemberId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    // Offline Payments - Admin only
+    match /offlinePayments/{paymentId} {
+      allow read, create, update, delete: if isAdmin();
+    }
   }
 }
