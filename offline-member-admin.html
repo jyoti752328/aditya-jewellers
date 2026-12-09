@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aditya Jewellers Offline Members</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f8f4ed;color:#35101b;font-family:Arial}header{background:#35101b;color:#f1d58e;padding:20px;text-align:center}main{max-width:850px;margin:18px auto;padding:12px}.card{background:#fff;border:1px solid #eadbbd;border-radius:15px;padding:18px;margin:14px 0}h3{color:#8a632b}input,select,button{width:100%;padding:12px;margin:6px 0;border:1px solid #d8c8ad;border-radius:8px;font-size:15px}button{background:#c69b49;color:#35101b;border:0;font-weight:bold}.muted{font-size:13px;color:#806d62;line-height:1.5}.row{border-bottom:1px solid #eee;padding:9px 0}.hidden{display:none}.danger{background:#fff0e9;padding:12px;border-radius:8px}
+</style></head><body><header><h2>ADITYA JEWELLERS</h2><p>OFFLINE MEMBERS & ACCOUNT LINKING</p></header><main>
+<section class="card" id="loginBox"><h3>Admin Login</h3><input id="adminEmail" type="email" placeholder="Admin email"><input id="adminPassword" type="password" placeholder="Admin password"><button id="adminLogin">Login</button><p class="muted" id="loginMsg"></p></section>
+<div id="app" class="hidden">
+<section class="card"><button id="logout">Logout</button><h3>Create Offline Member Profile</h3><p class="muted">For customers who pay offline and do not have a website login. Group assignment is optional; do not assign a group unless confirmed.</p>
+<input id="name" placeholder="Customer full name"><input id="phone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"><input id="memberId" placeholder="Member ID e.g. AJ-0004"><input id="groupName" placeholder="Group name (leave blank if unassigned)"><input id="groupId" placeholder="Exact Group ID (same as Group document ID)"><input id="shares" type="number" min="1" max="100" placeholder="Shares (leave blank if unassigned)"><input id="lucky" placeholder="Lucky numbers separated by commas (optional)"><button id="createOffline">Save Offline Member</button><p class="muted" id="createMsg"></p></section>
+<section class="card"><h3>Record Offline Payment</h3><input id="payPhone" inputmode="numeric" maxlength="10" placeholder="Offline member mobile number"><input id="payAmount" type="number" min="1" placeholder="Amount received (₹)"><label>Payment date</label><input id="payDate" type="date"><label>Installment month</label><input id="payMonth" type="month"><input id="payTxn" placeholder="Cash / UTR / transaction note"><label><input id="payTest" type="checkbox" style="width:auto"> Test payment (excluded from totals)</label><button id="saveOfflinePayment">Save Offline Payment & Receipt No.</button><p class="muted" id="payMsg"></p></section>
+<section class="card"><h3>Link Offline Profile to Registered Customer</h3><p class="muted">Customer must first register using the same mobile number. This action links their existing Member ID and Group data, moves offline payment records into the normal member payment history using the same receipt numbers, and activates their account.</p><input id="linkPhone" inputmode="numeric" maxlength="10" placeholder="Registered 10-digit mobile number"><button id="linkAccount">Find & Link Pending Account</button><p class="muted" id="linkMsg"></p></section>
+<section class="card"><h3>Find Offline Members</h3><input id="searchPhone" inputmode="numeric" maxlength="10" placeholder="Search by mobile number"><button id="searchOffline">Search</button><div id="results"></div></section>
+</div></main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script><script>
+const cfg={apiKey:"AIzaSyDGAawp-Mfqkea4YStc0vYKdgWAzuP36xU",authDomain:"aditya-jewellers-3efd1.firebaseapp.com",projectId:"aditya-jewellers-3efd1",storageBucket:"aditya-jewellers-3efd1.firebasestorage.app",messagingSenderId:"298327427017",appId:"1:298327427017:web:c23a2ed05fd5e7e51c0a18"};if(!firebase.apps.length)firebase.initializeApp(cfg);
+const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id),ADMIN_UID="XfGHOAvHmgaJiMgZcf989LoMQE22";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>new Date().toISOString().slice(0,10);
+auth.onAuthStateChanged(async u=>{if(u&&u.uid===ADMIN_UID){$("app").classList.remove("hidden");$("loginBox").classList.add("hidden");}else{$("app").classList.add("hidden");$("loginBox").classList.remove("hidden");}});
+$("adminLogin").onclick=async()=>{try{await auth.signInWithEmailAndPassword($("adminEmail").value.trim(),$("adminPassword").value);$("loginMsg").textContent="";}catch(e){$("loginMsg").textContent=e.message;}};
+$("logout").onclick=()=>auth.signOut();
+$("createOffline").onclick=async()=>{const b=$("createOffline");b.disabled=true;try{
+ const name=$("name").value.trim(),phone=$("phone").value.trim(),memberId=$("memberId").value.trim(),groupId=$("groupId").value.trim(),groupName=$("groupName").value.trim(),shares=Number($("shares").value||0),luckyNumbers=$("lucky").value.split(",").map(x=>x.trim()).filter(Boolean);
+ if(name.length<2||!/^[0-9]{10}$/.test(phone)||!memberId)throw Error("Name, valid mobile and Member ID are required.");
+ if((groupId||groupName||shares||luckyNumbers.length)&&(!groupId||!groupName||!Number.isInteger(shares)||shares<1||shares>100||luckyNumbers.length!==shares))throw Error("For group assignment, enter Group ID, Group name, Shares and exactly the same number of Lucky Numbers. Otherwise leave all group fields blank.");
+ const dupe=await db.collection("offlineMembers").where("phone","==",phone).limit(1).get();if(!dupe.empty)throw Error("Offline profile already exists for this mobile.");
+ const registered=await db.collection("users").where("phone","==",phone).limit(1).get();if(!registered.empty)throw Error("A website account already exists. Use the linking/assignment workflow in Admin.");
+ await db.collection("offlineMembers").add({name,phone,memberId,groupId:groupId||null,groupName:groupName||null,shares:shares||null,luckyNumbers, status:"offline",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:auth.currentUser.uid});
+ $("createMsg").textContent="Offline profile saved. It is not a login account yet.";
+ }catch(e){$("createMsg").textContent="Error: "+e.message;}finally{b.disabled=false;}};
+$("saveOfflinePayment").onclick=async()=>{const b=$("saveOfflinePayment");b.disabled=true;try{
+ const phone=$("payPhone").value.trim(),amount=Number($("payAmount").value),paymentDate=$("payDate").value||today(),paymentMonth=$("payMonth").value,transactionId=$("payTxn").value.trim(),isTest=$("payTest").checked;
+ if(!/^[0-9]{10}$/.test(phone)||!Number.isFinite(amount)||amount<=0||!paymentMonth)throw Error("Enter valid mobile, amount and installment month.");
+ const q=await db.collection("offlineMembers").where("phone","==",phone).limit(2).get();if(q.size!==1)throw Error("Offline member not found or duplicate mobile records.");
+ const m=q.docs[0].data();if(!m.groupId)throw Error("Assign the correct Group before recording a scheme installment.");
+ const receiptNo="AJ-OFF-"+Date.now();
+ await db.collection("offlinePayments").add({offlineMemberId:q.docs[0].id,memberName:m.name,phone,memberId:m.memberId,groupId:m.groupId,groupName:m.groupName,shares:m.shares||0,amount,paymentDate,paymentMonth,transactionId:transactionId||"Offline payment",receiptNo,isTest,createdBy:auth.currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+ $("payMsg").textContent="Payment saved. Receipt No: "+receiptNo;
+ }catch(e){$("payMsg").textContent="Error: "+e.message;}finally{b.disabled=false;}};
+$("linkAccount").onclick=async()=>{const b=$("linkAccount");b.disabled=true;$("linkMsg").textContent="Checking records…";try{
+ const phone=$("linkPhone").value.trim();if(!/^[0-9]{10}$/.test(phone))throw Error("Enter a valid 10-digit mobile.");
+ const off=await db.collection("offlineMembers").where("phone","==",phone).limit(2).get();if(off.size!==1)throw Error("Offline profile not found or duplicate phone. Resolve duplicates manually first.");
+ const users=await db.collection("users").where("phone","==",phone).limit(2).get();if(users.size!==1)throw Error("Registered account not found, or duplicate account. Customer must register first.");
+ const od=off.docs[0],m=od.data(),ud=users.docs[0],u=ud.data();if(u.status!=="pending")throw Error("Customer account is not Pending. Do not relink an active account.");
+ if(!m.groupId||!m.groupName||!m.shares||!Array.isArray(m.luckyNumbers)||m.luckyNumbers.length!==m.shares)throw Error("Offline profile has no complete Group/Shares/Lucky Numbers assignment. Complete it before linking.");
+ const memberRef=db.collection("users").doc(ud.id),memRef=memberRef.collection("memberships").doc(m.groupId);
+ const offlinePays=await db.collection("offlinePayments").where("offlineMemberId","==",od.id).get();
+ const batch=db.batch();
+ batch.set(memberRef,{name:m.name,phone,memberId:m.memberId,role:"member",status:"active",linkedOfflineMemberId:od.id,linkedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+ batch.set(memRef,{groupId:m.groupId,groupName:m.groupName,shares:m.shares,luckyNumbers:m.luckyNumbers,status:"active",assignedAt:firebase.firestore.FieldValue.serverTimestamp(),assignedBy:auth.currentUser.uid},{merge:true});
+ offlinePays.docs.forEach(d=>{const v=d.data(),dest=db.collection("payments").doc(d.id);batch.set(dest,{memberUid:ud.id,memberName:m.name,phone,memberId:m.memberId,groupId:v.groupId,groupName:v.groupName,shares:v.shares,amount:v.amount,paymentDate:v.paymentDate,paymentMonth:v.paymentMonth,transactionId:v.transactionId,receiptNo:v.receiptNo,isTest:!!v.isTest,createdBy:v.createdBy,createdAt:v.createdAt||firebase.firestore.FieldValue.serverTimestamp(),linkedFromOffline:true,offlinePaymentId:d.id});});
+ batch.update(db.collection("offlineMembers").doc(od.id),{status:"linked",linkedUid:ud.id,linkedAt:firebase.firestore.FieldValue.serverTimestamp()});
+ offlinePays.docs.forEach(d=>batch.delete(db.collection("offlinePayments").doc(d.id)));
+ await batch.commit();$("linkMsg").textContent=`Success. ${m.memberId} linked. ${offlinePays.size} offline payment record(s) moved into member Payment History with original receipt numbers.`;
+ }catch(e){$("linkMsg").textContent="Link failed: "+e.message;}finally{b.disabled=false;}};
+$("searchOffline").onclick=async()=>{try{const p=$("searchPhone").value.trim();if(!/^[0-9]{10}$/.test(p))throw Error("Enter 10-digit mobile.");const q=await db.collection("offlineMembers").where("phone","==",p).limit(5).get();$("results").innerHTML=q.empty?"No offline profile found.":q.docs.map(d=>{const x=d.data();return `<div class="row"><b>${esc(x.name)}</b> • ${esc(x.memberId)}<br>Mobile: ${esc(x.phone)}<br>Group: ${esc(x.groupName||"Unassigned")} • Shares: ${esc(x.shares||"—")}<br>Status: ${esc(x.status)}</div>`}).join("");}catch(e){$("results").textContent=e.message;}};
+$("payDate").value=today();
+</script></body></html>
