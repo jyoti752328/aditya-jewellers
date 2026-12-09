@@ -140,14 +140,16 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.amount is number
         && request.resource.data.shares is int
-        && request.resource.data.amount == request.resource.data.shares * 3000
+        && request.resource.data.monthlyAmount is number
+        && request.resource.data.monthlyAmount > 0
+        && request.resource.data.amount == request.resource.data.monthlyAmount
         && request.resource.data.groupId is string
         && isMemberOf(request.resource.data.groupId)
         && request.resource.data.transactionId is string
         && request.resource.data.transactionId.size() >= 6
         && request.resource.data.keys().hasOnly([
           'memberUid', 'memberName', 'phone', 'groupId',
-          'groupName', 'shares', 'amount', 'transactionId',
+          'groupName', 'shares', 'monthlyAmount', 'amount', 'transactionId',
           'paymentDate', 'status', 'createdAt'
         ]);
 
