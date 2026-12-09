@@ -31,4 +31,27 @@ exports.activateInvitedMember=onCall({region:"asia-south1",maxInstances:5},async
  });
  return {customToken:await getAuth().createCustomToken(uid),memberId:inv.memberId};
 });
-\nexports.adminDeleteMemberAccount=onCall({region:"asia-south1",maxInstances:5},async(request)=>{\n if(!request.auth||request.auth.uid!==ADMIN_UID)throw new HttpsError("permission-denied","Only the authorized Admin can delete member accounts.");\n const uid=request.data&&request.data.uid;\n if(typeof uid!=="string"||!uid||uid===ADMIN_UID)throw new HttpsError("invalid-argument","Invalid member account.");\n const userRef=db.collection("users").doc(uid),userSnap=await userRef.get();\n if(!userSnap.exists)throw new HttpsError("not-found","Member profile not found.");\n const member=userSnap.data();\n if(member.role!=="member")throw new HttpsError("permission-denied","Only member accounts can be deleted.");\n if(String(member.name||"").trim().toLowerCase()==="azad ansari")throw new HttpsError("failed-precondition","Azad Ansari's profile is protected and cannot be deleted.");\n const payments=await db.collection("payments").where("memberUid","==",uid).get();\n const genuine=payments.docs.filter(d=>d.data().isTest!==true);\n if(genuine.length)throw new HttpsError("failed-precondition","This member has genuine payment records. Deletion is blocked to protect financial history; contact Admin support for account deactivation instead.");\n const requests=await db.collection("paymentRequests").where("memberUid","==",uid).get();\n const invites=await db.collection("memberInvites").where("redeemedBy","==",uid).get();\n const batch=db.batch();\n payments.docs.forEach(d=>batch.delete(d.ref));\n requests.docs.forEach(d=>batch.delete(d.ref));\n invites.docs.forEach(d=>batch.update(d.ref,{status:"cancelled",redeemedBy:FieldValue.delete(),redeemedAt:FieldValue.delete(),cancelledAt:FieldValue.serverTimestamp()}));\n await batch.commit();\n await db.recursiveDelete(userRef);\n try{await getAuth().deleteUser(uid);}catch(e){if(e.code!=="auth/user-not-found")throw e;}\n return {success:true,deletedUid:uid,removedTestPayments:payments.size,removedPaymentRequests:requests.size};\n});\n
+
+exports.adminDeleteMemberAccount=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
+ if(!request.auth||request.auth.uid!==ADMIN_UID)throw new HttpsError("permission-denied","Only the authorized Admin can delete member accounts.");
+ const uid=request.data&&request.data.uid;
+ if(typeof uid!=="string"||!uid||uid===ADMIN_UID)throw new HttpsError("invalid-argument","Invalid member account.");
+ const userRef=db.collection("users").doc(uid),userSnap=await userRef.get();
+ if(!userSnap.exists)throw new HttpsError("not-found","Member profile not found.");
+ const member=userSnap.data();
+ if(member.role!=="member")throw new HttpsError("permission-denied","Only member accounts can be deleted.");
+ if(String(member.name||"").trim().toLowerCase()==="azad ansari")throw new HttpsError("failed-precondition","Azad Ansari's profile is protected and cannot be deleted.");
+ const payments=await db.collection("payments").where("memberUid","==",uid).get();
+ const genuine=payments.docs.filter(d=>d.data().isTest!==true);
+ if(genuine.length)throw new HttpsError("failed-precondition","This member has genuine payment records. Deletion is blocked to protect financial history; contact Admin support for account deactivation instead.");
+ const requests=await db.collection("paymentRequests").where("memberUid","==",uid).get();
+ const invites=await db.collection("memberInvites").where("redeemedBy","==",uid).get();
+ const batch=db.batch();
+ payments.docs.forEach(d=>batch.delete(d.ref));
+ requests.docs.forEach(d=>batch.delete(d.ref));
+ invites.docs.forEach(d=>batch.update(d.ref,{status:"cancelled",redeemedBy:FieldValue.delete(),redeemedAt:FieldValue.delete(),cancelledAt:FieldValue.serverTimestamp()}));
+ await batch.commit();
+ await db.recursiveDelete(userRef);
+ try{await getAuth().deleteUser(uid);}catch(e){if(e.code!=="auth/user-not-found")throw e;}
+ return {success:true,deletedUid:uid,removedTestPayments:payments.size,removedPaymentRequests:requests.size};
+});
