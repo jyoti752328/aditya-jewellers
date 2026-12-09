@@ -30,7 +30,7 @@
 <input id="editMemberId" placeholder="Member ID e.g. AJ-0099">
 <input id="editGroupName" placeholder="Group name">
 <input id="editGroupId" placeholder="Exact Group document ID">
-<input id="editShares" type="number" min="1" placeholder="Shares">
+<input id="editShares" type="number" min="1" placeholder="Shares"><input id="editMonthlyAmount" type="number" min="1" placeholder="Monthly installment amount (₹)">
 <input id="editLucky" placeholder="Lucky numbers separated by commas">
 <button id="saveEdit" type="button">Update Existing Profile</button>
 </div>
@@ -149,6 +149,7 @@ $('loadEdit').onclick = async () => {
     $('editGroupName').value = m.groupName || '';
     $('editGroupId').value = m.groupId || '';
     $('editShares').value = m.shares || '';
+    $('editMonthlyAmount').value = m.monthlyAmount || '';
     $('editLucky').value = (m.luckyNumbers || []).join(', ');
 
     $('editSummary').textContent =
@@ -178,6 +179,7 @@ $('saveEdit').onclick = async () => {
     const groupName = $('editGroupName').value.trim();
     const shares = Number($('editShares').value);
     const luckyNumbers = parseLucky($('editLucky').value);
+    const monthlyAmount = Number($('editMonthlyAmount').value);
 
     if (name.length < 2 || !/^AJ-\d{4,}$/.test(memberId))
       throw Error('Enter valid name and Member ID.');
@@ -185,6 +187,8 @@ $('saveEdit').onclick = async () => {
     const assignment = await validateGroupAssignment({
       groupId, groupName, shares, luckyNumbers
     });
+    if (assignment && (!Number.isFinite(monthlyAmount) || monthlyAmount <= 0))
+      throw Error('Enter this customer monthly installment amount.');
 
     const ref = db.collection('offlineMembers').doc(editingOfflineId);
     const old = await ref.get();
@@ -216,6 +220,7 @@ $('saveEdit').onclick = async () => {
       groupName: assignment ? assignment.groupName : null,
       shares: assignment ? assignment.shares : null,
       luckyNumbers: assignment ? assignment.luckyNumbers : [],
+      monthlyAmount: assignment ? monthlyAmount : null,
       updatedAt: serverTime(),
       updatedBy: auth.currentUser.uid
     });
