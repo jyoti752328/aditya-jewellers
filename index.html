@@ -34,9 +34,11 @@ $("login").onclick=async()=>{$("msg").textContent="Signing in…";try{
  const c=await auth.signInWithEmailAndPassword(emailFor(id),pw);
  if(c.user.uid===ADMIN_UID){location.href="admin.html";return;}
  const d=await db.collection("users").doc(c.user.uid).get();
- if(!d.exists||d.data().role!=="member"||d.data().status!=="active"){await auth.signOut();throw Error("Your account is Pending Admin approval. Please contact Aditya Jewellers.");}
+ if(!d.exists||d.data().role!=="member"){await auth.signOut();throw Error("Member account not found. Please contact Aditya Jewellers.");}
+ if(d.data().status==="pending"){location.href="member.html";return;}
+ if(d.data().status!=="active"){await auth.signOut();throw Error("Your account is inactive. Please contact Aditya Jewellers.");}
  const ms=await db.collection("users").doc(c.user.uid).collection("memberships").where("status","==","active").limit(1).get();
- if(ms.empty){await auth.signOut();throw Error("Group assignment is pending with Admin.");}
+ if(ms.empty){location.href="member.html";return;}
  location.href="member.html";
  }catch(e){$("msg").textContent="Login failed: "+(e.code?e.code+" — ":"")+e.message;}};
 </script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(err=>console.error("App setup:",err)));}</script></body></html>
