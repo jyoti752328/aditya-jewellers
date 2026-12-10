@@ -135,8 +135,8 @@ $('addGroupMembership').onclick=async()=>{const b=$('addGroupMembership');b.disa
  const od=await getUniqueOfflineMember(phone),m=od.data();
  if(m.status==='linked')throw Error('This profile is linked to a registered account. Add the Group from the main Admin Dashboard.');
  const assignment=await validateGroupAssignment({groupId,groupName,shares,luckyNumbers});
- const [sameOffline,sameUsers,sameMemberships]=await Promise.all([db.collection('offlineMembers').where('memberId','==',memberId).get(),db.collection('users').where('memberId','==',memberId).get(),db.collectionGroup('memberships').where('memberId','==',memberId).get()]);
- if(sameOffline.docs.some(d=>d.id!==od.id)||!sameUsers.empty||!sameMemberships.empty)throw Error('This Group Member ID is already in use.');
+ const [sameOffline,sameUsers,sameMemberships]=await Promise.all([db.collection('offlineMembers').where('memberId','==',memberId).get(),db.collection('users').where('memberId','==',memberId).get(),db.collectionGroup('memberships').get()]);
+ if(sameOffline.docs.some(d=>d.id!==od.id)||!sameUsers.empty||sameMemberships.docs.some(d=>d.data().memberId===memberId))throw Error('This Group Member ID is already in use.');
  await ensureLuckyNumbersAvailable(groupId,luckyNumbers);
  const ref=od.ref.collection('memberships').doc(groupId),existing=await ref.get();
  if(existing.exists)throw Error('This member already has a membership in this Group.');
