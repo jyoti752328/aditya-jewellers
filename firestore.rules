@@ -88,7 +88,7 @@ service cloud.firestore {
       }
     }
 
-    match /memberInvites/{token} {
+    match /passwordResetRequests/{requestId} {\n      allow read: if isAdmin();\n      allow create, update, delete: if false;\n    }\n\n    match /memberInvites/{token} {
       allow get: if isAdmin()
         || (
           resource.data.status == 'unused'
