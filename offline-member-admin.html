@@ -37,6 +37,7 @@
 <p class="status" id="editMsg"></p>
 </section>
 
+ <section class="card" id="pendingRegistrationsCard"><h3>Pending Registrations <span id="pendingRegCount" class="small">(0)</span></h3><p class="muted">New customer registrations appear here automatically. Match the mobile number with an offline profile, then approve linking manually. No account is linked automatically.</p><div id="pendingRegStatus" class="status">Waiting for Admin login…</div><div id="pendingRegistrations"></div></section>
  <section class="card"><h3>Link Offline Profile to Registered Customer</h3><p class="muted">Customer must register first using the same mobile number. Linking preserves the existing Member ID and any assigned Group details. Offline payment documents are copied into the member's normal payment history with the same document IDs and receipt numbers.</p><div class="danger"><b>Data protection:</b> Offline payment records are retained as an archive. This tool does not delete them. Payments are copied in batches of up to 400 and verified before the account is activated. If interrupted, run Link again with the same mobile to safely resume.</div><input id="linkPhone" inputmode="numeric" maxlength="10" placeholder="Registered 10-digit mobile number"><button id="linkAccount" type="button">Find &amp; Link / Resume Linking</button><p class="status" id="linkMsg"></p></section>
 <section class="card"><h3>Find Offline Members</h3><input id="searchPhone" inputmode="numeric" maxlength="10" placeholder="Search by mobile number"><button id="searchOffline" type="button">Search</button><div id="results"></div></section>
 </div></main>
@@ -62,7 +63,47 @@ function makeAutoMemberId(){
 }
 $('groupName').addEventListener('change',makeAutoMemberId);
 $('lucky').addEventListener('input',makeAutoMemberId);
-function setLoggedIn(u){const yes=!!u&&u.uid===ADMIN_UID;$('app').classList.toggle('hidden',!yes);$('loginBox').classList.toggle('hidden',yes);if(yes)loadGroupOptions();if(u&&!yes)setMsg('loginMsg','This account is not the authorized Admin account.');}
+let pendingRegUnsub=null;
+function startPendingRegistrations(){
+ if(pendingRegUnsub){pendingRegUnsub();pendingRegUnsub=null;}
+ $('pendingRegStatus').textContent='Listening for new registrations…';
+ pendingRegUnsub=db.collection('users').where('status','==','pending').onSnapshot(async snap=>{
+  try{
+   const offlineSnap=await db.collection('offlineMembers').get();
+   const byPhone=new Map();
+   offlineSnap.docs.forEach(d=>{const p=String(d.data().phone||'');if(!byPhone.has(p))byPhone.set(p,[]);byPhone.get(p).push({id:d.id,...d.data()});});
+   const rows=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>{
+    const ta=a.createdAt&&a.createdAt.toMillis?a.createdAt.toMillis():0;
+    const tb=b.createdAt&&b.createdAt.toMillis?b.createdAt.toMillis():0;return tb-ta;
+   });
+   $('pendingRegCount').textContent='('+rows.length+')';
+   const root=$('pendingRegistrations');root.innerHTML='';
+   if(!rows.length){$('pendingRegStatus').textContent='No pending registrations right now.';return;}
+   $('pendingRegStatus').textContent='Live updates on. '+rows.length+' registration(s) waiting for review.';
+   rows.forEach(u=>{
+    const matches=byPhone.get(String(u.phone||''))||[];
+    const div=document.createElement('div');div.className='row';
+    const created=u.createdAt&&u.createdAt.toDate?u.createdAt.toDate().toLocaleString('en-IN'):'Date unavailable';
+    const matchText=matches.length===1?'Offline profile found: '+(matches[0].name||'Member')+' • '+(matches[0].memberId||'No Member ID')+' • '+(matches[0].groupName||'Unassigned'):matches.length>1?'Multiple offline profiles use this mobile. Resolve duplicates first.':'No offline profile found for this mobile.';
+    div.innerHTML='<b>'+esc(u.name||'New customer')+'</b><br>Mobile: '+esc(u.phone||'Not available')+'<br>Registered: '+esc(created)+'<br><span class="small">'+esc(matchText)+'</span>';
+    if(matches.length===1&&matches[0].status!=='linked'&&/^\\d{10}$/.test(String(u.phone||''))){
+     const btn=document.createElement('button');btn.type='button';btn.textContent='Review & Link This Member';btn.dataset.linkPhone=String(u.phone);div.appendChild(btn);
+    }else if(matches.length===1&&matches[0].status==='linked'){
+     const note=document.createElement('p');note.className='small';note.textContent='Offline profile already marked linked; please inspect before taking action.';div.appendChild(note);
+    }
+    root.appendChild(div);
+   });
+  }catch(e){$('pendingRegStatus').textContent='Could not load pending registrations: '+e.message;}
+ },e=>{$('pendingRegStatus').textContent='Registration listener error: '+e.message;});
+}
+$('pendingRegistrations').addEventListener('click',e=>{
+ const btn=e.target.closest('button[data-link-phone]');if(!btn)return;
+ $('linkPhone').value=btn.dataset.linkPhone;
+ $('linkMsg').textContent='Mobile number filled from Pending Registrations. Review the profile below, then confirm linking.';
+ $('linkMsg').className='status';
+ $('linkAccount').scrollIntoView({behavior:'smooth',block:'center'});
+});
+function setLoggedIn(u){const yes=!!u&&u.uid===ADMIN_UID;$('app').classList.toggle('hidden',!yes);$('loginBox').classList.toggle('hidden',yes);if(yes){loadGroupOptions();startPendingRegistrations();}else if(pendingRegUnsub){pendingRegUnsub();pendingRegUnsub=null;}if(u&&!yes)setMsg('loginMsg','This account is not the authorized Admin account.');}
 auth.onAuthStateChanged(setLoggedIn);
 $('adminLogin').onclick=async()=>{const b=$('adminLogin');b.disabled=true;try{const c=await auth.signInWithEmailAndPassword($('adminEmail').value.trim(),$('adminPassword').value);if(c.user.uid!==ADMIN_UID){await auth.signOut();throw Error('This account is not the authorized Admin account.');}setMsg('loginMsg','Admin login successful.',true);}catch(e){setMsg('loginMsg','Login failed: '+e.message);}finally{b.disabled=false;}};
 $('logout').onclick=()=>auth.signOut();
