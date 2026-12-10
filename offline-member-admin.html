@@ -86,7 +86,7 @@ function startPendingRegistrations(){
     const created=u.createdAt&&u.createdAt.toDate?u.createdAt.toDate().toLocaleString('en-IN'):'Date unavailable';
     const matchText=matches.length===1?'Offline profile found: '+(matches[0].name||'Member')+' • '+(matches[0].memberId||'No Member ID')+' • '+(matches[0].groupName||'Unassigned'):matches.length>1?'Multiple offline profiles use this mobile. Resolve duplicates first.':'No offline profile found for this mobile.';
     div.innerHTML='<b>'+esc(u.name||'New customer')+'</b><br>Mobile: '+esc(u.phone||'Not available')+'<br>Registered: '+esc(created)+'<br><span class="small">'+esc(matchText)+'</span>';
-    if(matches.length===1&&matches[0].status!=='linked'&&/^\\d{10}$/.test(String(u.phone||''))){
+    if(matches.length===1&&matches[0].status!=='linked'&&/^\d{10}$/.test(String(u.phone||''))){
      const btn=document.createElement('button');btn.type='button';btn.textContent='Review & Link This Member';btn.dataset.linkPhone=String(u.phone);div.appendChild(btn);
     }else if(matches.length===1&&matches[0].status==='linked'){
      const note=document.createElement('p');note.className='small';note.textContent='Offline profile already marked linked; please inspect before taking action.';div.appendChild(note);
@@ -99,8 +99,9 @@ function startPendingRegistrations(){
 $('pendingRegistrations').addEventListener('click',e=>{
  const btn=e.target.closest('button[data-link-phone]');if(!btn)return;
  $('linkPhone').value=btn.dataset.linkPhone;
- $('linkMsg').textContent='Mobile number filled from Pending Registrations. Review the profile below, then confirm linking.';
+ $('linkMsg').textContent='Registration selected. Checking the matching offline profile and starting the approved link process…';
  $('linkMsg').className='status';
+ $('linkAccount').click();
  $('linkAccount').scrollIntoView({behavior:'smooth',block:'center'});
 });
 function setLoggedIn(u){const yes=!!u&&u.uid===ADMIN_UID;$('app').classList.toggle('hidden',!yes);$('loginBox').classList.toggle('hidden',yes);if(yes){loadGroupOptions();startPendingRegistrations();}else if(pendingRegUnsub){pendingRegUnsub();pendingRegUnsub=null;}if(u&&!yes)setMsg('loginMsg','This account is not the authorized Admin account.');}
