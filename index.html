@@ -22,8 +22,9 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
  const credential=await auth.createUserWithEmailAndPassword(emailFor(phone),pw);
  try{await db.collection("users").doc(credential.user.uid).set({name,phone,role:"member",status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
  catch(writeError){try{await credential.user.delete();}catch(_){}throw writeError;}
- await auth.signOut();
- $("regMsg").textContent="Registration successful. Your account is Pending Admin approval. After Admin assigns your Member ID and Group, you can log in.";
+ $("regMsg").textContent="";$("successText").textContent="Registration successful! Your account is Pending Admin approval. Your dashboard is opening now. Group and existing offline records will appear after Admin links your membership.";
+ $("successPopup").classList.remove("hidden");
+ setTimeout(()=>{location.href="member.html";},1800);
  $("regName").value="";$("regPhone").value="";$("regPassword").value="";$("regConfirm").value="";
  }catch(e){$("regMsg").textContent="Registration failed: "+(e.code?e.code+" — ":"")+e.message;}finally{b.disabled=false;}};
 $("login").onclick=async()=>{$("msg").textContent="Signing in…";try{
