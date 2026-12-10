@@ -55,3 +55,37 @@ exports.adminDeleteMemberAccount=onCall({region:"asia-south1",maxInstances:5},as
  try{await getAuth().deleteUser(uid);}catch(e){if(e.code!=="auth/user-not-found")throw e;}
  return {success:true,deletedUid:uid,removedTestPayments:payments.size,removedPaymentRequests:requests.size};
 });
+
+
+exports.requestPasswordReset=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
+ const phone=request.data&&request.data.phone;
+ if(typeof phone!=="string"||!/^\\d{10}$/.test(phone))throw new HttpsError("invalid-argument","Enter a valid 10-digit mobile number.");
+ const throttleRef=db.collection("passwordResetThrottle").doc(phone);
+ const now=Date.now();
+ const throttle=await throttleRef.get();
+ if(throttle.exists&&throttle.data().lastRequestedAt&&now-throttle.data().lastRequestedAt.toMillis()<15*60*1000){
+  return {accepted:true};
+ }
+ const matches=await db.collection("users").where("phone","==",phone).limit(2).get();
+ if(matches.size===1&&matches.docs[0].data().role==="member"){
+  const u=matches.docs[0],existing=await db.collection("passwordResetRequests").where("uid","==",u.id).where("status","==","pending").limit(1).get();
+  if(existing.empty){
+   await db.collection("passwordResetRequests").add({uid:u.id,phone,memberName:u.data().name||"Member",status:"pending",requestedAt:FieldValue.serverTimestamp()});
+  }
+ }
+ await throttleRef.set({lastRequestedAt:FieldValue.serverTimestamp()},{merge:true});
+ return {accepted:true};
+});
+
+exports.adminResetMemberPassword=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
+ if(!request.auth||request.auth.uid!==ADMIN_UID)throw new HttpsError("permission-denied","Only the authorized Admin can approve password resets.");
+ const {requestId,password}=request.data||{};
+ if(typeof requestId!=="string"||!requestId||typeof password!=="string"||password.length<6||password.length>128)throw new HttpsError("invalid-argument","Choose a password between 6 and 128 characters.");
+ const ref=db.collection("passwordResetRequests").doc(requestId),snap=await ref.get();
+ if(!snap.exists||snap.data().status!=="pending")throw new HttpsError("not-found","Pending password reset request not found.");
+ const v=snap.data(),user=await getAuth().getUser(v.uid);
+ if(user.uid===ADMIN_UID)throw new HttpsError("permission-denied","Admin password cannot be reset through member requests.");
+ await getAuth().updateUser(v.uid,{password});
+ await ref.update({status:"completed",completedAt:FieldValue.serverTimestamp(),completedBy:request.auth.uid});
+ return {success:true};
+});
