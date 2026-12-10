@@ -246,12 +246,12 @@ auth.onAuthStateChanged(async u=>{
    'Your account and '+memberships.length+' Group membership(s) loaded.':
    'No Group assigned yet. Please contact Admin.';
   renderGroups();
+  showWelcomePopup(m);
   await Promise.all([
    loadPayments(u,m),loadResults('drawwinners','draws'),
    loadResults('coupons','coupons'),loadSchemeCalendar(),
    loadLuckyDrawDetails(),loadDuesSummary(u)
   ]);
-  showWelcomePopup(m);
  }catch(e){
   memberLoadFinished=true;clearTimeout(memberLoadWatch);
   $('status').textContent=e.message;
@@ -497,7 +497,6 @@ async function loadPayments(u,m){
 
 function showWelcomePopup(m){
  const key='ajWelcomeShown_'+(currentUser?currentUser.uid:'member');
- if(sessionStorage.getItem(key)==='1')return;
  $('welcomeName').textContent='Welcome, '+(m.name||'Member')+'!';
  const groups=memberships.map(x=>
   '<div style="padding:7px 0;border-bottom:1px solid #eadbbd"><b>'+esc(x.groupName||x.groupId)+'</b><br><span class="muted">Shares: '+Number(x.shares||1)+' • Lucky Numbers: '+(x.luckyNumbers||[]).map(esc).join(', ')+'</span></div>'
@@ -508,7 +507,6 @@ function showWelcomePopup(m){
  $('welcomeModal').hidden=false;
  $('welcomeOk').onclick=()=>{
   $('welcomeModal').hidden=true;
-  sessionStorage.setItem(key,'1');
   window.scrollTo({top:0,behavior:'smooth'});
  };
 }
