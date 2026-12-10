@@ -192,6 +192,11 @@ service cloud.firestore {
       allow read, create, update, delete: if isAdmin();
     }
 
+    // Offline multi-Group memberships - Admin only
+    match /offlineMembers/{offlineMemberId}/memberships/{membershipId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
     // Offline Payments - Admin only
     match /offlinePayments/{paymentId} {
       allow read, create, update, delete: if isAdmin();
