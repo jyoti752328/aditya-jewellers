@@ -11,10 +11,10 @@
   "theme_color": "#35101b",
   "icons": [
     {
-      "src": "/aditya-jewellers/icons/aditya-icon-192.png",
+      "src": "/aditya-jewellers/icons/aditya-launcher-192.jpg",
       "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/jpeg",
+      "purpose": "any"
     }
   ]
 }
