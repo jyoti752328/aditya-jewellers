@@ -1,5 +1,5 @@
 {
-  "id": "/",
+  "id": "/aditya-jewellers/",
   "name": "Aditya Jewellers",
   "short_name": "Aditya Jewellers",
   "description": "Aditya Jewellers member and admin portal",
@@ -13,6 +13,12 @@
     {
       "src": "/aditya-jewellers/icons/aditya-jewellers-logo.jpg",
       "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/aditya-jewellers/icons/aditya-jewellers-logo.jpg",
+      "sizes": "512x512",
       "type": "image/jpeg",
       "purpose": "any"
     }
