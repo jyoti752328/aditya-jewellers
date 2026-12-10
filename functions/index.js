@@ -59,7 +59,7 @@ exports.adminDeleteMemberAccount=onCall({region:"asia-south1",maxInstances:5},as
 
 exports.requestPasswordReset=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
  const phone=request.data&&request.data.phone;
- if(typeof phone!=="string"||!/^\\d{10}$/.test(phone))throw new HttpsError("invalid-argument","Enter a valid 10-digit mobile number.");
+ if(typeof phone!=="string"||!/^\d{10}$/.test(phone))throw new HttpsError("invalid-argument","Enter a valid 10-digit mobile number.");
  const throttleRef=db.collection("passwordResetThrottle").doc(phone);
  const now=Date.now();
  const throttle=await throttleRef.get();
