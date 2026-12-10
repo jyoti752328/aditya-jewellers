@@ -1,7 +1,7 @@
 {
   "id": "/",
   "name": "Aditya Jewellers",
-  "short_name": "Aditya",
+  "short_name": "Aditya Jewellers",
   "description": "Aditya Jewellers member and admin portal",
   "start_url": "/aditya-jewellers/index.html",
   "scope": "/aditya-jewellers/",
@@ -11,9 +11,9 @@
   "theme_color": "#35101b",
   "icons": [
     {
-      "src": "/aditya-jewellers/icons/aditya-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/aditya-jewellers/icons/aditya-jewellers-logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
       "purpose": "any"
     }
   ]
