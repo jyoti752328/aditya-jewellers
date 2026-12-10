@@ -27,7 +27,8 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
  setTimeout(()=>{location.href="member.html";},1800);
  $("regName").value="";$("regPhone").value="";$("regPassword").value="";$("regConfirm").value="";
  }catch(e){$("regMsg").textContent="Registration failed: "+(e.code?e.code+" — ":"")+e.message;}finally{b.disabled=false;}};
-$("sendResetRequest").onclick=async()=>{const b=$("sendResetRequest");b.disabled=true;try{const phone=$("forgotPhone").value.trim();if(!/^\d{10}$/.test(phone))throw Error("Enter your registered 10-digit mobile number.");await functions.httpsCallable("requestPasswordReset")({phone});$("forgotMsg").textContent="If a member account exists for this number, your request has been sent to Admin. Please contact support if you need help."; $("forgotPhone").value="";}catch(e){$("forgotMsg").textContent="Could not send request: "+(e.message||e);}finally{b.disabled=false;}};\n$("login").onclick=async()=>{$("msg").textContent="Signing in…";try{
+$("sendResetRequest").onclick=async()=>{const b=$("sendResetRequest");b.disabled=true;try{const phone=$("forgotPhone").value.trim();if(!/^\d{10}$/.test(phone))throw Error("Enter your registered 10-digit mobile number.");await functions.httpsCallable("requestPasswordReset")({phone});$("forgotMsg").textContent="If a member account exists for this number, your request has been sent to Admin. Please contact support if you need help."; $("forgotPhone").value="";}catch(e){$("forgotMsg").textContent="Could not send request: "+(e.message||e);}finally{b.disabled=false;}};
+$("login").onclick=async()=>{$("msg").textContent="Signing in…";try{
  const id=$("loginId").value.trim(),pw=$("loginPass").value;if(!id||!pw)throw Error("Enter login details.");
  const c=await auth.signInWithEmailAndPassword(emailFor(id),pw);
  if(c.user.uid===ADMIN_UID){location.href="admin.html";return;}
