@@ -187,6 +187,17 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Day Book — Admin-only financial records
+    match /dayBookEntries/{entryId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+    match /otherAccounts/{entryId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+    match /dailyExpenses/{entryId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
     // Offline Members - Admin only
     match /offlineMembers/{offlineMemberId} {
       allow read, create, update, delete: if isAdmin();
