@@ -194,7 +194,7 @@ $('findPayMember').onclick=async()=>{try{
  const normPay=v=>String(v||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').trim().toLowerCase().replace(/\\s+/g,' ');
  const name=normPay($('payMemberName').value),gid=String($('payGroup').value||'').trim(),g=groups.find(x=>x.id===gid),gname=normPay(g?.name||'');
  if(!name||!gid)throw Error('Enter member name and select Group.');
- if(!memberReportCache.length)await loadAdminReports();
+ await loadAdminReports();
  const found=[];
  memberReportCache.forEach(m=>{
   if(!normPay(m.name).includes(name))return;
