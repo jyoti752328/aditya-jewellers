@@ -120,7 +120,7 @@ function renderTickRegister(){
  summary.textContent='Group: '+(g.name||gid)+' • Members: '+members.length+' • Paid months: '+paidCount+' • Partial: '+partialCount+' • Unpaid: '+unpaidCount;
  root.innerHTML=members.length?'<table style="border-collapse:collapse;white-space:nowrap;font-size:12px"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table>':'No active members found in this Group.';
 }
-$('viewTickRegister').onclick=renderTickRegister;
+$('viewTickRegister').onclick=async()=>{await loadAdminReports();renderTickRegister();};
 $('tickGroup').onchange=renderTickRegister;
 function renderCollectionRegisters(){
  const groupSelect=$('registerGroup'),monthInput=$('registerMonth'),target=$('monthlyRegister'),summary=$('registerSummary'),pending=$('pendingMonthsReport');
