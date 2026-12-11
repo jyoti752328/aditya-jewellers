@@ -192,23 +192,23 @@ $('refreshMembers').onclick=loadAdminReports;$('refreshCollections').onclick=asy
 let selectedPaymentMember=null;
 $('findPayMember').onclick=async()=>{try{
  const normPay=v=>String(v||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').trim().toLowerCase().replace(/\\s+/g,' ');
- const name=normPay($('payMemberName').value),gid=String($('payGroup').value||'').trim();
+ const name=normPay($('payMemberName').value),gid=String($('payGroup').value||'').trim(),g=groups.find(x=>x.id===gid),gname=normPay(g?.name||'');
  if(!name||!gid)throw Error('Enter member name and select Group.');
  const [us,os]=await Promise.all([db.collection('users').get(),db.collection('offlineMembers').get()]);
  const found=[];
  for(const x of [...us.docs.map(d=>({kind:'registered',doc:d})),...os.docs.map(d=>({kind:'offline',doc:d}))]){
   const data=x.doc.data();if(!normPay(data.name).includes(name))continue;
   const ms=await x.doc.ref.collection('memberships').get();let matched=false;
-  for(const md of ms.docs){const m=md.data(),mg=String(m.groupId||md.id||'').trim(),status=String(m.status||'active').trim().toLowerCase();
-   if(mg===gid&&status!=='inactive'&&status!=='disabled'){found.push({kind:x.kind,id:x.doc.id,data,mm:{...m,groupId:gid},memberId:m.memberId||data.memberId||x.doc.id});matched=true;}
+  for(const md of ms.docs){const m=md.data(),mg=String(m.groupId||md.id||'').trim(),mn=normPay(m.groupName||'');
+   if(mg===gid||(gname&&mn===gname)){found.push({kind:x.kind,id:x.doc.id,data,mm:{...m,groupId:gid},memberId:m.memberId||data.memberId||x.doc.id});matched=true;}
   }
-  const topGroup=String(data.groupId||'').trim();
-  if(!matched&&topGroup===gid&&String(data.status||'active').trim().toLowerCase()!=='linked'){
-   found.push({kind:x.kind,id:x.doc.id,data,mm:{groupId:gid,groupName:data.groupName,shares:data.shares||1,monthlyAmount:data.monthlyAmount||Number(data.shares||1)*3000,luckyNumbers:data.luckyNumbers||[],status:'active'},memberId:data.memberId||x.doc.id});
+  const topId=String(data.groupId||'').trim(),topName=normPay(data.groupName||'');
+  if(!matched&&(topId===gid||(gname&&topName===gname))){
+   found.push({kind:x.kind,id:x.doc.id,data,mm:{groupId:gid,groupName:g?.name||data.groupName||gid,shares:data.shares||1,monthlyAmount:data.monthlyAmount||Number(data.shares||1)*3000,luckyNumbers:data.luckyNumbers||[],status:'active'},memberId:data.memberId||x.doc.id});
   }
  }
  const box=$('payMemberResults');box.innerHTML='';selectedPaymentMember=null;$('payPhone').value='';$('paySelectedMember').textContent='No member selected.';
- if(!found.length){box.textContent='No member found. Checked exact name in registered and offline profiles for Group '+gid+'.';return;}
+ if(!found.length){box.textContent='No member found. Name was checked against Group ID and Group name for registered and offline profiles.';return;}
  found.forEach(m=>{const z=m.mm,btn=document.createElement('button');btn.type='button';btn.style.margin='6px 0';btn.style.textAlign='left';btn.innerHTML=esc(m.data.name||'Member')+' • '+esc(m.memberId)+' • Lucky: '+esc((z.luckyNumbers||[]).join(', ')||'—')+' • '+(m.kind==='offline'?'Offline':'Registered');btn.onclick=()=>{selectedPaymentMember=m;$('payPhone').value=m.data.phone||'';$('paySelectedMember').textContent='Selected: '+(m.data.name||'Member')+' • '+m.memberId+' • '+(m.kind==='offline'?'Offline member':'Registered member')+' • Lucky: '+((z.luckyNumbers||[]).join(', ')||'—');$('amount').value=z.monthlyAmount||Number(z.shares||1)*3000;$('payMemberResults').innerHTML='';};box.append(btn);});
  }catch(e){msg('pmsg','Search error: '+e.message);}};
 $('payGroup').onchange=()=>{selectedPaymentMember=null;$('payPhone').value='';$('paySelectedMember').textContent='No member selected.';$('payMemberResults').innerHTML='';};
