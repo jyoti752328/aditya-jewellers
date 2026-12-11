@@ -205,6 +205,7 @@ $('findPayMember').onclick=async()=>{try{
     (m.source==='offline'&&String(m.groupId||'')===gid)||
     (m.source==='offline'&&gname&&normPay(m.groupName)===gname)||
     (m.source==='offline'&&memberId.includes('-')&&normPay(memberId.split('-')[0])===normPay(g?.name||gid).replace(/^group\\s+/,''))||
+    (m.source==='offline'&&String(m.memberId||'').includes('-')&&normPay(String(m.memberId).split('-')[0])===normPay(g?.name||gid).replace(/^group\\s+/,''))||
     (memberId.includes('-')&&normPay(memberId.split('-')[0])===normPay(g?.name||gid).replace(/^group\\s+/,''));
    if(!groupMatches)return;
    found.push({kind:m.source==='offline'?'offline':'registered',id:m.source==='offline'?String(m.uid).replace(/^offline:/,''):m.uid,data:{name:m.name,phone:m.phone},mm,memberId:mm.memberId||m.memberId||m.uid});
