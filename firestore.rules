@@ -201,5 +201,15 @@ service cloud.firestore {
     match /offlinePayments/{paymentId} {
       allow read, create, update, delete: if isAdmin();
     }
+
+    // Aditya Jewellers Digital Day Book — Admin only
+    match /daybookEntries/{entryId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /daybookMembers/{memberId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
   }
 }
