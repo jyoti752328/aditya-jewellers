@@ -200,7 +200,11 @@ $('findPayMember').onclick=async()=>{try{
   if(!normPay(m.name).includes(name))return;
   (m.memberships||[]).forEach(mm=>{
    const memberId=String(mm.memberId||m.memberId||'');
+   const memberGroupPrefix=memberId.includes('-')?normPay(memberId.split('-')[0]):'';
+   const selectedGroupPrefix=normPay(gid).replace(/^group\\s+/,''),selectedGroupNamePrefix=gname.replace(/^group\\s+/,'' );
    const groupMatches=String(mm.groupId||'')===gid||
+    (memberGroupPrefix&&memberGroupPrefix===selectedGroupPrefix)||
+    (memberGroupPrefix&&selectedGroupNamePrefix&&memberGroupPrefix===selectedGroupNamePrefix)||
     (gname&&normPay(mm.groupName)===gname)||
     (m.source==='offline'&&String(m.groupId||'')===gid)||
     (m.source==='offline'&&gname&&normPay(m.groupName)===gname)||
