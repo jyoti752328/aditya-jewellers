@@ -143,8 +143,8 @@ function renderCollectionRegisters(){
  pendingRows.sort((a,b)=>b.amount-a.amount||a.m.name.localeCompare(b.m.name));
  pending.innerHTML='<p><b>Members with dues: '+pendingRows.length+' | Total pending: '+money(total)+'</b></p>'+(missingSchedules.size?'<p class="muted">Some Groups have no saved start month.</p>':'')+(pendingRows.length?pendingRows.map(x=>'<div class="row"><b>'+esc(x.m.name)+'</b> • '+esc(x.a.memberId||x.m.memberId)+' • '+esc(x.a.groupName)+'<br>Unpaid installments: '+x.unpaid.length+'<br>Months: '+x.unpaid.map(z=>esc(z.month)+' ('+money(z.balance)+')').join(', ')+'<br><b>Total: '+money(x.amount)+'</b></div>').join(''):'No due installments found through '+through+'.');
 }
-$('refreshRegister').onclick=renderCollectionRegisters;
-$('refreshPendingMonths').onclick=renderCollectionRegisters;
+$('refreshRegister').onclick=loadAdminReports;
+$('refreshPendingMonths').onclick=loadAdminReports;
 $('registerGroup').onchange=renderCollectionRegisters;
 $('registerMonth').onchange=renderCollectionRegisters;
 async function loadAdminReports(){try{
