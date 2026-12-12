@@ -21,12 +21,22 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
  const name=$("regName").value.trim(),phone=$("regPhone").value.trim(),pw=$("regPassword").value,confirm=$("regConfirm").value;
  if(name.length<2)throw Error("Enter your full name.");if(!/^\d{10}$/.test(phone))throw Error("Enter a valid 10-digit mobile number.");if(phone!==verifiedPhone||!verifiedPhoneUser)throw Error("Verify your mobile number with OTP first.");if(pw.length<6)throw Error("Password must be at least 6 characters.");if(pw!==confirm)throw Error("Passwords do not match.");
  let registeredUser=verifiedPhoneUser;
- if(!registeredUser.email){const emailCredential=firebase.auth.EmailAuthProvider.credential(emailFor(phone),pw);await registeredUser.linkWithCredential(emailCredential);}
- else if(registeredUser.email!==emailFor(phone)){throw Error("This mobile already has an older password-login account. Please use your existing mobile number and password to log in; do not register again.");}
- const existing=await db.collection("users").doc(registeredUser.uid).get();
- if(existing.exists){throw Error("An account already exists for this mobile. Please use Login with your existing password. Your old records are unchanged.");}
- await db.collection("users").doc(registeredUser.uid).set({name,phone,role:"member",status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
- $("regMsg").textContent="Registration successful! Your account is created. Admin will assign your Group, Member ID, Shares and Lucky Numbers. After assignment, log in using your mobile number and password.";await auth.signOut();
+ const userRef=db.collection("users").doc(registeredUser.uid);
+ const existing=await userRef.get();
+ if(existing.exists){
+   const oldData=existing.data()||{};
+   if(String(oldData.phone||"")!==phone||oldData.role!=="member")throw Error("This verified mobile is not matched to the existing member profile. No records were changed. Contact Admin.");
+ }
+ if(!registeredUser.email){
+   const emailCredential=firebase.auth.EmailAuthProvider.credential(emailFor(phone),pw);
+   await registeredUser.linkWithCredential(emailCredential);
+ }else if(registeredUser.email!==emailFor(phone)){
+   throw Error("This mobile is already linked to a different login. Contact Admin; do not create another account.");
+ }
+ if(!existing.exists){
+   await userRef.set({name,phone,role:"member",status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+ }
+ $("regMsg").textContent=existing.exists?"Password created successfully for your existing member account. Your Member ID, Group and payment records are unchanged. You can now log in with this mobile number and password.":"Registration successful! Your account is created. Admin will assign your Group, Member ID, Shares and Lucky Numbers. After assignment, log in using your mobile number and password.";await auth.signOut();
  }catch(e){$("regMsg").textContent="Registration failed: "+(e.code?e.code+" — ":"")+e.message;if(verifiedPhoneUser&&verifiedPhoneUser.email){$("regMsg").textContent+=" Your verified account may already be linked; do not repeat registration. Contact Admin for help.";}}finally{b.disabled=false;}};
 
 $("login").onclick=async()=>{$("msg").textContent="Signing in…";try{
