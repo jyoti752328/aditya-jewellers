@@ -232,11 +232,12 @@ auth.onAuthStateChanged(async u=>{
    throw Error('Active member profile not found.');
   const m=p.data();
   if(m.status==="pending"){
-   memberLoadFinished=true;clearTimeout(memberLoadWatch);
+   currentUser=u;memberLoadFinished=true;clearTimeout(memberLoadWatch);
    $('name').textContent=m.name||'New Member';$('mid').textContent='Will be assigned by Admin';$('phone').textContent=m.phone||'—';
    $('status').textContent='Registration successful. Your account is created.';
    const main=document.querySelector('main.wrap');[...main.children].slice(1).forEach(el=>el.style.display='none');
-   const note=document.createElement('section');note.className='card';note.innerHTML='<h3>Group Assignment Pending</h3><p>Your registration is complete. Aditya Jewellers Admin will assign your Group, Member ID, Shares and Lucky Numbers. Your payment records and member services will appear after assignment.</p><p class="muted">You can log in again using your mobile number and password.</p>';main.insertBefore(note,main.children[1]);
+   const note=document.createElement('section');note.className='card';note.innerHTML='<h3>Group Assignment Pending</h3><p>Your registration is complete. Aditya Jewellers Admin will assign your Group, Member ID, Shares and Lucky Numbers. Your payment records and member services will appear after assignment.</p><p class="muted">You can log in using your mobile number and password.</p>';main.insertBefore(note,main.children[1]);
+   showWelcomePopup(m);
    return;
   }
   if(m.status!=="active")throw Error('Your account is inactive. Please contact Aditya Jewellers.');
