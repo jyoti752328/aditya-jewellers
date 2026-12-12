@@ -244,7 +244,7 @@ $('logout').onclick=async()=>{await auth.signOut();location.href='index.html';};
  const home=document.getElementById('adminHome');
  const pages=[...document.querySelectorAll('.page-view')];
  function showHome(){home.style.display='block';pages.forEach(p=>p.classList.remove('active'));window.scrollTo({top:0,behavior:'smooth'});}
- function showPage(id){home.style.display='none';pages.forEach(p=>p.classList.toggle('active',p.id===id));window.scrollTo({top:0,behavior:'smooth'});}
+ function showPage(id){home.style.display='none';pages.forEach(p=>p.classList.toggle('active',p.id===id));window.scrollTo({top:0,behavior:'smooth'});if(id==='collectionPage'&&typeof loadAdminReports==='function'){const box=document.getElementById('todayCollectionSummary');if(box)box.textContent='Refreshing today’s collection…';loadAdminReports();}}
  document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
  document.querySelectorAll('[data-home]').forEach(b=>b.addEventListener('click',showHome));
  window.addEventListener('popstate',showHome);
