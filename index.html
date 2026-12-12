@@ -21,7 +21,7 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
  const name=$("regName").value.trim(),phone=$("regPhone").value.trim(),pw=$("regPassword").value,confirm=$("regConfirm").value;
  if(name.length<2)throw Error("Enter your full name.");if(!/^\d{10}$/.test(phone))throw Error("Enter a valid 10-digit mobile number.");if(phone!==verifiedPhone||!verifiedPhoneUser)throw Error("Verify your mobile number with OTP first.");if(pw.length<6)throw Error("Password must be at least 6 characters.");if(pw!==confirm)throw Error("Passwords do not match.");
  let registeredUser=verifiedPhoneUser;
- if(!registeredUser.email){await registeredUser.updateEmail(emailFor(phone));await registeredUser.updatePassword(pw);}
+ if(!registeredUser.email){const emailCredential=firebase.auth.EmailAuthProvider.credential(emailFor(phone),pw);await registeredUser.linkWithCredential(emailCredential);}
  else if(registeredUser.email!==emailFor(phone)){throw Error("This mobile already has an older password-login account. Please use your existing mobile number and password to log in; do not register again.");}
  const existing=await db.collection("users").doc(registeredUser.uid).get();
  if(existing.exists){throw Error("An account already exists for this mobile. Please use Login with your existing password. Your old records are unchanged.");}
