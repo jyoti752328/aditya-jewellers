@@ -61,7 +61,7 @@ $('findMemberBtn').onclick=async()=>{try{$('findMemberBtn').disabled=true;await 
 async function renderDaybookPendingMonths(m){
  const root=$('pendingMonthsBox');selectedPaymentMonths.clear();pendingMonthBalances=[];root.textContent='Loading pending installment months…';
  const g=groups.find(x=>x.id===m.membership.groupId)||{},start=g.schemeStartMonth||'';
- if(!/^\\d{4}-\\d{2}$/.test(start)){root.textContent='This Group has no saved Scheme Start Month. Set it under Admin → Groups & Members → Group Scheme Dates.';return;}
+ if(!/^\d{4}-\d{2}$/.test(start)){root.textContent='This Group has no saved Scheme Start Month. Set it under Admin → Groups & Members → Group Scheme Dates.';return;}
  const now=new Date(),end=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'),keys=[];let [y,mo]=start.split('-').map(Number);for(let i=0;i<20;i++){const k=y+'-'+String(mo).padStart(2,'0');if(k>end)break;keys.push(k);mo++;if(mo===13){mo=1;y++;}}
  const [ps,os]=await Promise.all([db.collection('payments').get(),db.collection('offlinePayments').get()]);
  const uid=m.kind==='registered'?m.id:'offline:'+m.id,gid=m.membership.groupId,due=Number(m.membership.monthlyAmount||Number(m.membership.shares||1)*3000);
@@ -89,7 +89,7 @@ $('saveMember').onclick=async()=>{const b=$('saveMember');b.disabled=true;try{
    if(remaining>0.009)throw Error('Payment amount exceeds selected pending months. Select more months or reduce amount.');
    primaryMonth=monthAllocations[0]?.month||primaryMonth;
  }else{
-   if(!/^\\d{4}-\\d{2}$/.test(primaryMonth))throw Error('Select an installment month.');
+   if(!/^\d{4}-\d{2}$/.test(primaryMonth))throw Error('Select an installment month.');
    monthAllocations=[{month:primaryMonth,amount}];
  }
  const group=groups.find(x=>x.id===gid);if(!group)throw Error('Group not found.');
