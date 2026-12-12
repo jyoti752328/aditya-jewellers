@@ -164,7 +164,7 @@ async function loadDayBookCollectionReport(){
   const chosen=members.filter(m=>!gid||m.groupId===gid),register=[],pending=[];let collection=0,totalPending=0,missingStartGroups=new Set();
   const end=new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1);
   for(const m of chosen){const group=groups.find(g=>g.id===m.groupId)||{},start=group.schemeStartMonth,due=Number(m.m.monthlyAmount||Number(m.m.shares||1)*3000);const paid=paidMap.get([m.owner,m.groupId,month].join('|'))||0;register.push({name:m.profile.name||'',id:m.memberId,group:m.groupName,paid});collection+=paid;
-   if(!/^\d{4}-\d{2}$/.test(String(start||'')))continue;const parts=start.split('-').map(Number),months=[];for(let i=0;i<20;i++){const dt=new Date(parts[0],parts[1]-1+i,1);if(dt>end)break;months.push(dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0'));}
+   if(!/^\d{4}-\d{2}$/.test(String(start||''))){missingStartGroups.add(m.groupName);continue;}const parts=start.split('-').map(Number),months=[];for(let i=0;i<20;i++){const dt=new Date(parts[0],parts[1]-1+i,1);if(dt>end)break;months.push(dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0'));}
    const dueMonths=months.map(k=>({month:k,amount:Math.max(0,due-(paidMap.get([m.owner,m.groupId,k].join('|'))||0))})).filter(x=>x.amount>0),balance=dueMonths.reduce((n,x)=>n+x.amount,0);if(balance>0){pending.push({name:m.profile.name||'',phone:m.profile.phone||'',id:m.memberId,group:m.groupName,months:dueMonths,balance});totalPending+=balance;}
   }
   register.sort((a,b)=>a.group.localeCompare(b.group)||a.name.localeCompare(b.name));pending.sort((a,b)=>b.balance-a.balance||a.name.localeCompare(b.name));
