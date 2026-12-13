@@ -104,6 +104,31 @@ exports.adminResetMemberPassword=onCall({region:"asia-south1",maxInstances:5},as
 });
 
 
+exports.adminUpdateMemberMobile=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
+ if(!request.auth||request.auth.uid!==ADMIN_UID)throw new HttpsError("permission-denied","Only the authorized Admin can change member login mobile numbers.");
+ const {uid,phone}=request.data||{};
+ if(typeof uid!=="string"||!uid||uid===ADMIN_UID||typeof phone!=="string"||!/^\\d{10}$/.test(phone))throw new HttpsError("invalid-argument","Provide a valid member UID and 10-digit mobile number.");
+ const ref=db.collection("users").doc(uid),snap=await ref.get();
+ if(!snap.exists||snap.data().role!=="member")throw new HttpsError("not-found","Member profile not found.");
+ const old=String(snap.data().phone||"");
+ if(old===phone)return {success:true,unchanged:true};
+ const duplicate=await db.collection("users").where("phone","==",phone).limit(1).get();
+ if(!duplicate.empty&&duplicate.docs[0].id!==uid)throw new HttpsError("already-exists","This mobile number is already assigned to another member.");
+ const email=phone+"@adityajewellers.in";
+ try{await getAuth().getUserByEmail(email);throw new HttpsError("already-exists","This mobile number is already linked to another login account.");}
+ catch(e){if(e instanceof HttpsError)throw e;if(e.code!=="auth/user-not-found")throw e;}
+ const authUser=await getAuth().getUser(uid);
+ const oldEmail=authUser.email,oldPhone=authUser.phoneNumber;
+ await getAuth().updateUser(uid,{email,phoneNumber:"+91"+phone});
+ try{
+  await ref.update({phone,updatedAt:FieldValue.serverTimestamp(),updatedBy:request.auth.uid});
+ }catch(e){
+  await getAuth().updateUser(uid,{email:oldEmail||undefined,phoneNumber:oldPhone||undefined}).catch(()=>{});
+  throw e;
+ }
+ return {success:true,phone,loginEmail:email};
+});
+
 exports.adminArchiveMemberAccount=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
  if(!request.auth||request.auth.uid!==ADMIN_UID)throw new HttpsError("permission-denied","Only the authorized Admin can archive member accounts.");
  const uid=request.data&&request.data.uid;
