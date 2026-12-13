@@ -36,6 +36,19 @@ exports.adminDeleteMemberAccount=onCall({region:"asia-south1",maxInstances:5},as
  if(!request.auth||request.auth.uid!==ADMIN_UID)throw new HttpsError("permission-denied","Only the authorized Admin can delete member accounts.");
  const uid=request.data&&request.data.uid;
  if(typeof uid!=="string"||!uid||uid===ADMIN_UID)throw new HttpsError("invalid-argument","Invalid member account.");
+ if(uid.startsWith("offline:")){
+  const offlineId=uid.slice(8),ref=db.collection("offlineMembers").doc(offlineId),snap=await ref.get();
+  if(!snap.exists)throw new HttpsError("not-found","Offline member profile not found.");
+  const [payments,dayBook]=await Promise.all([
+   db.collection("offlinePayments").where("offlineMemberId","==",offlineId).get(),
+   db.collection("dayBookEntries").where("offlineMemberId","==",offlineId).get()
+  ]);
+  const batch=db.batch();
+  for(const q of [payments,dayBook])q.docs.forEach(d=>batch.delete(d.ref));
+  await batch.commit();
+  await db.recursiveDelete(ref);
+  return {success:true,deletedOfflineMemberId:offlineId,deletedPaymentRecords:payments.size,deletedDayBookEntries:dayBook.size,recordsDeleted:true};
+ }
  const userRef=db.collection("users").doc(uid),userSnap=await userRef.get();
  if(!userSnap.exists)throw new HttpsError("not-found","Member profile not found.");
  const member=userSnap.data();
@@ -49,7 +62,7 @@ exports.adminDeleteMemberAccount=onCall({region:"asia-south1",maxInstances:5},as
   db.collection("drawwinners").where("winnerUid","==",uid).get()
  ]);
  const batch=db.batch();
- for(const snap of [payments,dayBook,requests,coupons,winners])snap.docs.forEach(d=>batch.delete(d.ref));
+ for(const q of [payments,dayBook,requests,coupons,winners])q.docs.forEach(d=>batch.delete(d.ref));
  invites.docs.forEach(d=>batch.update(d.ref,{status:"cancelled",redeemedBy:FieldValue.delete(),redeemedAt:FieldValue.delete(),cancelledAt:FieldValue.serverTimestamp()}));
  await batch.commit();
  await db.recursiveDelete(userRef);
