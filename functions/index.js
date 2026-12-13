@@ -160,3 +160,15 @@ exports.adminRestoreMemberAccount=onCall({region:"asia-south1",maxInstances:5},a
  await getAuth().updateUser(uid,{disabled:false});
  return {success:true,restoredUid:uid,restoredMemberships:restored};
 });
+
+exports.adminDeletePayment=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
+ if(!request.auth||request.auth.uid!==ADMIN_UID)throw new HttpsError("permission-denied","Only the authorized Admin can delete payments.");
+ const {paymentId,collection}=request.data||{};
+ if(typeof paymentId!=="string"||!paymentId||!["payments","offlinePayments"].includes(collection))throw new HttpsError("invalid-argument","Select a valid payment record.");
+ const ref=db.collection(collection).doc(paymentId),snap=await ref.get();
+ if(!snap.exists)throw new HttpsError("not-found","Payment record not found.");
+ const linked=await db.collection("dayBookEntries").where("paymentPath","==",ref.path).get();
+ const batch=db.batch();batch.delete(ref);linked.docs.forEach(d=>batch.delete(d.ref));
+ await batch.commit();
+ return {success:true,deletedPaymentId:paymentId,deletedDayBookEntries:linked.size};
+});
