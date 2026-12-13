@@ -40,7 +40,6 @@ exports.adminDeleteMemberAccount=onCall({region:"asia-south1",maxInstances:5},as
  if(!userSnap.exists)throw new HttpsError("not-found","Member profile not found.");
  const member=userSnap.data();
  if(member.role!=="member")throw new HttpsError("permission-denied","Only member accounts can be deleted.");
- if(String(member.name||"").trim().toLowerCase()==="azad ansari")throw new HttpsError("failed-precondition","Azad Ansari's profile is protected and cannot be deleted.");
  const [payments,dayBook,requests,invites,coupons,winners]=await Promise.all([
   db.collection("payments").where("memberUid","==",uid).get(),
   db.collection("dayBookEntries").where("memberUid","==",uid).get(),
