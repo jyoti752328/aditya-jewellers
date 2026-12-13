@@ -41,19 +41,21 @@ exports.adminDeleteMemberAccount=onCall({region:"asia-south1",maxInstances:5},as
  const member=userSnap.data();
  if(member.role!=="member")throw new HttpsError("permission-denied","Only member accounts can be deleted.");
  if(String(member.name||"").trim().toLowerCase()==="azad ansari")throw new HttpsError("failed-precondition","Azad Ansari's profile is protected and cannot be deleted.");
- const [payments,dayBook,requests,invites]=await Promise.all([
+ const [payments,dayBook,requests,invites,coupons,winners]=await Promise.all([
   db.collection("payments").where("memberUid","==",uid).get(),
   db.collection("dayBookEntries").where("memberUid","==",uid).get(),
   db.collection("paymentRequests").where("memberUid","==",uid).get(),
-  db.collection("memberInvites").where("redeemedBy","==",uid).get()
+  db.collection("memberInvites").where("redeemedBy","==",uid).get(),
+  db.collection("coupons").where("memberUid","==",uid).get(),
+  db.collection("drawwinners").where("winnerUid","==",uid).get()
  ]);
  const batch=db.batch();
- for(const snap of [payments,dayBook,requests])snap.docs.forEach(d=>batch.delete(d.ref));
+ for(const snap of [payments,dayBook,requests,coupons,winners])snap.docs.forEach(d=>batch.delete(d.ref));
  invites.docs.forEach(d=>batch.update(d.ref,{status:"cancelled",redeemedBy:FieldValue.delete(),redeemedAt:FieldValue.delete(),cancelledAt:FieldValue.serverTimestamp()}));
  await batch.commit();
  await db.recursiveDelete(userRef);
  try{await getAuth().deleteUser(uid);}catch(e){if(e.code!=="auth/user-not-found")throw e;}
- return {success:true,deletedUid:uid,deletedPaymentRecords:payments.size,deletedDayBookEntries:dayBook.size,deletedRequests:requests.size,recordsDeleted:true};
+ return {success:true,deletedUid:uid,deletedPaymentRecords:payments.size,deletedDayBookEntries:dayBook.size,deletedRequests:requests.size,deletedCoupons:coupons.size,deletedDrawRecords:winners.size,recordsDeleted:true};
 });
 
 exports.requestPasswordReset=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
