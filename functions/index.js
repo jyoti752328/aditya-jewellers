@@ -89,3 +89,36 @@ exports.adminResetMemberPassword=onCall({region:"asia-south1",maxInstances:5},as
  await ref.update({status:"completed",completedAt:FieldValue.serverTimestamp(),completedBy:request.auth.uid});
  return {success:true};
 });
+
+
+exports.adminArchiveMemberAccount=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
+ if(!request.auth||request.auth.uid!==ADMIN_UID)throw new HttpsError("permission-denied","Only the authorized Admin can archive member accounts.");
+ const uid=request.data&&request.data.uid;
+ if(typeof uid!=="string"||!uid||uid===ADMIN_UID)throw new HttpsError("invalid-argument","Invalid member account.");
+ const ref=db.collection("users").doc(uid),snap=await ref.get();
+ if(!snap.exists||snap.data().role!=="member")throw new HttpsError("not-found","Member profile not found.");
+ if(snap.data().status==="archived")return {success:true,alreadyArchived:true};
+ const memberships=await ref.collection("memberships").get();
+ const batch=db.batch();
+ batch.update(ref,{status:"archived",archivedAt:FieldValue.serverTimestamp(),archivedBy:request.auth.uid});
+ memberships.docs.forEach(d=>{const v=d.data();if((v.status||"active")==="active")batch.update(d.ref,{status:"inactive",archivedBy:uid,archivedPreviousStatus:v.status||"active",archivedAt:FieldValue.serverTimestamp()});});
+ await batch.commit();
+ await getAuth().updateUser(uid,{disabled:true});
+ return {success:true,archivedUid:uid,pausedMemberships:memberships.size};
+});
+
+exports.adminRestoreMemberAccount=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
+ if(!request.auth||request.auth.uid!==ADMIN_UID)throw new HttpsError("permission-denied","Only the authorized Admin can restore member accounts.");
+ const uid=request.data&&request.data.uid;
+ if(typeof uid!=="string"||!uid||uid===ADMIN_UID)throw new HttpsError("invalid-argument","Invalid member account.");
+ const ref=db.collection("users").doc(uid),snap=await ref.get();
+ if(!snap.exists||snap.data().role!=="member"||snap.data().status!=="archived")throw new HttpsError("failed-precondition","Archived member profile not found.");
+ const memberships=await ref.collection("memberships").get();
+ const batch=db.batch();
+ batch.update(ref,{status:"active",restoredAt:FieldValue.serverTimestamp(),restoredBy:request.auth.uid,archivedAt:FieldValue.delete(),archivedBy:FieldValue.delete()});
+ let restored=0;
+ memberships.docs.forEach(d=>{const v=d.data();if(v.archivedBy===uid){batch.update(d.ref,{status:v.archivedPreviousStatus||"active",restoredAt:FieldValue.serverTimestamp(),archivedBy:FieldValue.delete(),archivedPreviousStatus:FieldValue.delete(),archivedAt:FieldValue.delete()});restored++;}});
+ await batch.commit();
+ await getAuth().updateUser(uid,{disabled:false});
+ return {success:true,restoredUid:uid,restoredMemberships:restored};
+});
