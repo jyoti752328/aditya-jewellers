@@ -28,6 +28,7 @@
 <div id="editForm" class="hidden">
 <p class="notice" id="editSummary"></p>
 <input id="editName" placeholder="Customer full name">
+<input id="editMobile" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number">
 <input id="editMemberId" placeholder="Member ID e.g. AJ-0099">
 <input id="editGroupName" placeholder="Group name">
 <input id="editGroupId" placeholder="Exact Group document ID">
@@ -208,6 +209,7 @@ $('loadEdit').onclick = async () => {
     editingOfflineId = d.id;
 
     $('editName').value = m.name || '';
+    $('editMobile').value = m.phone || '';
     $('editMemberId').value = m.memberId || '';
     $('editGroupName').value = m.groupName || '';
     $('editGroupId').value = m.groupId || '';
@@ -237,6 +239,7 @@ $('saveEdit').onclick = async () => {
       throw Error('First find an existing member.');
 
     const name = $('editName').value.trim();
+    const phone = $('editMobile').value.trim();
     const memberId = $('editMemberId').value.trim();
     const groupId = $('editGroupId').value.trim();
     const groupName = $('editGroupName').value.trim();
@@ -244,8 +247,8 @@ $('saveEdit').onclick = async () => {
     const luckyNumbers = parseLucky($('editLucky').value);
     const monthlyAmount = shares * 3000;
 
-    if (name.length < 2 || !/^AJ-\d{4,}$/.test(memberId))
-      throw Error('Enter valid name and Member ID.');
+    if (name.length < 2 || !/^\d{10}$/.test(phone) || !/^AJ-\d{4,}$/.test(memberId))
+      throw Error('Enter a valid name, 10-digit mobile number and Member ID.');
 
     const assignment = await validateGroupAssignment({
       groupId, groupName, shares, luckyNumbers
@@ -259,14 +262,17 @@ $('saveEdit').onclick = async () => {
     if (old.data().status === 'linked')
       throw Error('This profile is already linked. Use main Admin Dashboard.');
 
-    const [sameOffline, sameUsers] = await Promise.all([
+    const [sameOffline, sameUsers, samePhoneOffline, samePhoneUsers] = await Promise.all([
       db.collection('offlineMembers').where('memberId', '==', memberId).get(),
-      db.collection('users').where('memberId', '==', memberId).get()
+      db.collection('users').where('memberId', '==', memberId).get(),
+      db.collection('offlineMembers').where('phone', '==', phone).get(),
+      db.collection('users').where('phone', '==', phone).get()
     ]);
 
-    if (sameOffline.docs.some(d => d.id !== editingOfflineId) ||
-        !sameUsers.empty)
+    if (sameOffline.docs.some(d => d.id !== editingOfflineId) || !sameUsers.empty)
       throw Error('This Member ID is already in use.');
+    if (samePhoneOffline.docs.some(d => d.id !== editingOfflineId) || !samePhoneUsers.empty)
+      throw Error('This mobile number is already used by another profile.');
 
     if (assignment) {
       const groupMembers = await db.collection('offlineMembers')
@@ -277,6 +283,7 @@ $('saveEdit').onclick = async () => {
 
     await ref.update({
       name,
+      phone,
       memberId,
       groupId: assignment ? assignment.groupId : null,
       groupName: assignment ? assignment.groupName : null,
