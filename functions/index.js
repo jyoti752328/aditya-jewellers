@@ -33,29 +33,16 @@ exports.activateInvitedMember=onCall({region:"asia-south1",maxInstances:5},async
 });
 
 exports.adminDeleteMemberAccount=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
- if(!request.auth||request.auth.uid!==ADMIN_UID)throw new HttpsError("permission-denied","Only the authorized Admin can delete member accounts.");
+ if(!request.auth||request.auth.uid!==ADMIN_UID)throw new HttpsError("permission-denied","Only the authorized Admin can remove member login accounts.");
  const uid=request.data&&request.data.uid;
  if(typeof uid!=="string"||!uid||uid===ADMIN_UID)throw new HttpsError("invalid-argument","Invalid member account.");
  const userRef=db.collection("users").doc(uid),userSnap=await userRef.get();
  if(!userSnap.exists)throw new HttpsError("not-found","Member profile not found.");
  const member=userSnap.data();
- if(member.role!=="member")throw new HttpsError("permission-denied","Only member accounts can be deleted.");
- if(String(member.name||"").trim().toLowerCase()==="azad ansari")throw new HttpsError("failed-precondition","Azad Ansari's profile is protected and cannot be deleted.");
- const payments=await db.collection("payments").where("memberUid","==",uid).get();
- const genuine=payments.docs.filter(d=>d.data().isTest!==true);
- if(genuine.length)throw new HttpsError("failed-precondition","This member has genuine payment records. Deletion is blocked to protect financial history; contact Admin support for account deactivation instead.");
- const requests=await db.collection("paymentRequests").where("memberUid","==",uid).get();
- const invites=await db.collection("memberInvites").where("redeemedBy","==",uid).get();
- const batch=db.batch();
- payments.docs.forEach(d=>batch.delete(d.ref));
- requests.docs.forEach(d=>batch.delete(d.ref));
- invites.docs.forEach(d=>batch.update(d.ref,{status:"cancelled",redeemedBy:FieldValue.delete(),redeemedAt:FieldValue.delete(),cancelledAt:FieldValue.serverTimestamp()}));
- await batch.commit();
- await db.recursiveDelete(userRef);
+ if(member.role!=="member")throw new HttpsError("permission-denied","Only member login accounts can be removed.");
  try{await getAuth().deleteUser(uid);}catch(e){if(e.code!=="auth/user-not-found")throw e;}
- return {success:true,deletedUid:uid,removedTestPayments:payments.size,removedPaymentRequests:requests.size};
+ return {success:true,removedLoginUid:uid,recordsPreserved:true};
 });
-
 
 exports.requestPasswordReset=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
  const phone=request.data&&request.data.phone;
