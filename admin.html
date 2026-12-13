@@ -95,7 +95,7 @@ document.getElementById('members').addEventListener('click',async ev=>{
    const n=Number(answer);if(!Number.isInteger(n)||n<1||n>memberships.length){alert('Valid Group number chunein.');return;}
    chosen=memberships[n-1];
   }
-  showPage('collectionPage');
+  document.querySelector('[data-shortcut="payments"]')?.click();
   $('payMemberName').value=member.name||'';
   $('payGroup').value=chosen.groupId;
   $('findPayMember').click();
