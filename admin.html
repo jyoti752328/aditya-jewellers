@@ -221,7 +221,7 @@ function renderTickRegister(){
  const months=monthKeysBetween(start,start).concat([]);
  let [yy,mm]=start.split('-').map(Number),keys=[];
  for(let n=0;n<Math.min(20,Number(g.durationMonths||20));n++){keys.push(yy+'-'+String(mm).padStart(2,'0'));mm++;if(mm===13){mm=1;yy++;}}
- const luckySortNo=a=>{const nums=(a.luckyNumbers||[]).map(v=>{const n=String(v).match(/\\d+/);return n?Number(n[0]):Number.MAX_SAFE_INTEGER;});return nums.length?Math.min(...nums):Number.MAX_SAFE_INTEGER;};
+ const luckySortNo=a=>{const nums=(a.luckyNumbers||[]).map(v=>{const n=String(v).match(/\d+/);return n?Number(n[0]):Number.MAX_SAFE_INTEGER;});return nums.length?Math.min(...nums):Number.MAX_SAFE_INTEGER;};
  const members=memberReportCache.flatMap(m=>m.memberships.filter(a=>a.groupId===gid&&a.status!=='inactive').map(a=>({m,a}))).sort((x,y)=>luckySortNo(x.a)-luckySortNo(y.a)||x.m.name.localeCompare(y.m.name));
  let paidCount=0,partialCount=0,unpaidCount=0;
  const head='<th style="position:sticky;left:0;background:#fff;min-width:34px;text-align:center">S.No.</th><th style="position:sticky;left:34px;background:#fff;min-width:155px">Member / Lucky No.</th>'+keys.map(k=>{const [y,m]=k.split('-').map(Number);const label=new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'short',year:'numeric'});return '<th style="min-width:82px;text-align:center">'+label+'</th>';}).join('');
