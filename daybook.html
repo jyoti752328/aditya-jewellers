@@ -213,7 +213,25 @@ async function loadPersonLedger(){try{
  const memberLcNo=(rows.find(v=>v.memberNo||v.memberId)?.memberNo||rows.find(v=>v.memberNo||v.memberId)?.memberId||'Not available');const memberGroup=rows.find(v=>v.groupName||v.group)?.groupName||rows.find(v=>v.groupName||v.group)?.group||'Not available';const memberLucky=(rows.find(v=>v.luckyNumber||v.luckyNumbers)?.luckyNumber||rows.find(v=>v.luckyNumber||v.luckyNumbers)?.luckyNumbers||[]);const luckyText=Array.isArray(memberLucky)?memberLucky.join(', '):(memberLucky||'Not available');$('ledgerRows').innerHTML=rows.length?'<p><b>Member LC No:</b> '+esc(memberLcNo)+'<br><b>Lucky No:</b> '+esc(luckyText)+'<br><b>Group:</b> '+esc(memberGroup)+'</p><p>Genuine Received: <b>'+money(received)+'</b> • Genuine Paid: <b>'+money(paid)+'</b> • Net Balance: <b>'+money(received-paid)+'</b></p>'+rows.map(v=>{const t=v.entryType||v.category||'Entry',date=v.date||v.paymentDate||'',test=v.isTest?' • TEST (not counted)':'',lc=v.memberNo||v.memberId||memberLcNo,ln=Array.isArray(v.luckyNumbers)?v.luckyNumbers.join(', '):(v.luckyNumber||luckyText);return '<div class="row">'+esc(date)+' • '+esc(t)+test+' • '+money(v.amount)+'<br><b>LC No:</b> '+esc(lc)+'<br><b>Lucky No:</b> '+esc(ln)+'<br>'+esc(v.details||v.receiptNo||v.receipt||v.groupName||'')+receiptActionsHtml(v)+'</div>';}).join(''):'No ledger entries found for this person.';
  }catch(err){$('ledgerRows').textContent='Could not load person ledger: '+err.message;}}
 
-async function loadMemberRegister(){const q=$('memberRegisterSearch').value.trim().toLowerCase();const [us,os]=await Promise.all([db.collection('users').get(),db.collection('offlineMembers').get()]);const all=[];for(const [kind,snap] of [['Registered',us],['Offline',os]])for(const d of snap.docs){const v=d.data(),ms=await d.ref.collection('memberships').get();if(ms.empty){all.push({kind,name:v.name||'',phone:v.phone||'',group:v.groupName||v.groupId||'Unassigned',memberId:v.memberId||d.id});}else for(const m of ms.docs){const x=m.data();all.push({kind,name:v.name||'',phone:v.phone||'',group:x.groupName||x.groupId||'',memberId:x.memberId||v.memberId||d.id,status:x.status||'active'});}}const rows=all.filter(v=>!q||[v.name,v.phone,v.group,v.memberId,v.kind].join(' ').toLowerCase().includes(q));$('memberRegisterRows').innerHTML=rows.length?rows.map(v=>'<div class="row"><b>'+esc(v.name)+'</b> • '+esc(v.kind)+'<br>'+esc(v.group)+' • '+esc(v.memberId)+' • '+esc(v.phone)+'<br><span class="muted">'+esc(v.status||'Profile')+'</span></div>').join(''):'No members found.';}
+async function loadMemberRegister(){
+ const q=$('memberRegisterSearch').value.trim().toLowerCase();
+ const [us,os]=await Promise.all([db.collection('users').get(),db.collection('offlineMembers').get()]);
+ const all=[];
+ for(const [kind,snap] of [['Registered',us],['Offline',os]])for(const d of snap.docs){
+  const v=d.data(),ms=await d.ref.collection('memberships').get();
+  if(ms.empty){
+   const luckyNumbers=Array.isArray(v.luckyNumbers)?v.luckyNumbers.map(String):(v.luckyNumber?[String(v.luckyNumber)]:[]);
+   all.push({kind,name:v.name||'',phone:v.phone||'',group:v.groupName||v.groupId||'Unassigned',memberId:v.memberId||d.id,luckyNumbers,status:v.status||'Profile'});
+  }else for(const m of ms.docs){
+   const x=m.data(),luckyNumbers=Array.isArray(x.luckyNumbers)?x.luckyNumbers.map(String):(x.luckyNumber?[String(x.luckyNumber)]:[]);
+   all.push({kind,name:v.name||'',phone:v.phone||'',group:x.groupName||groups.find(g=>g.id===x.groupId)?.name||x.groupId||'',memberId:x.memberId||v.memberId||d.id,luckyNumbers,status:x.status||'active'});
+  }
+ }
+ const luckyKey=v=>{const nums=(v.luckyNumbers||[]).map(x=>{const m=String(x).match(/\\d+/);return m?Number(m[0]):Number.MAX_SAFE_INTEGER;});return nums.length?Math.min(...nums):Number.MAX_SAFE_INTEGER;};
+ const rows=all.filter(v=>!q||[v.name,v.phone,v.group,v.memberId,(v.luckyNumbers||[]).join(' '),v.kind].join(' ').toLowerCase().includes(q))
+  .sort((a,b)=>a.group.localeCompare(b.group,undefined,{numeric:true,sensitivity:'base'})||luckyKey(a)-luckyKey(b)||a.name.localeCompare(b.name));
+ $('memberRegisterRows').innerHTML=rows.length?rows.map(v=>'<div class="row"><b>'+esc(v.name)+'</b> • '+esc(v.kind)+'<br><b>Group:</b> '+esc(v.group)+' • <b>Lucky No:</b> '+esc((v.luckyNumbers||[]).join(', ')||'Not assigned')+'<br><b>Member ID:</b> '+esc(v.memberId)+' • '+esc(v.phone)+'<br><span class="muted">'+esc(v.status||'Profile')+'</span></div>').join(''):'No members found.';
+}
 
 async function loadDayBookCollectionReport(){
  const btn=$('loadDbCollectionReport');btn.disabled=true;
