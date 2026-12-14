@@ -330,6 +330,15 @@ $('findPayMember').onclick=async()=>{try{
    found.push({kind:m.source==='offline'?'offline':'registered',id:m.source==='offline'?String(m.uid).replace(/^offline:/,''):m.uid,data:{name:m.name,phone:m.phone},mm,memberId:mm.memberId||m.memberId||m.uid});
   });
  });
+ // Remove duplicate search hits for the same underlying member + Group membership.
+ // A member can belong to multiple Groups, so Group ID remains part of the identity key.
+ const uniqueFound=new Map();
+ found.forEach(m=>{
+  const key=[m.kind,m.id,String(m.mm?.groupId||gid),String(m.memberId||'')].join('|');
+  if(!uniqueFound.has(key))uniqueFound.set(key,m);
+ });
+ found.length=0;
+ found.push(...uniqueFound.values());
  const box=$('payMemberResults');box.innerHTML='';selectedPaymentMember=null;$('payPhone').value='';$('paySelectedMember').textContent='No member selected.';
  if(!found.length){box.textContent='No member found in this Group. Check Members & Memberships to confirm the Group assignment.';return;}
  const selectPaymentMember=m=>{const z=m.mm;selectedPaymentMember=m;const now=new Date(),todayLocal=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');$('payDate').value=todayLocal;paymentMonthManuallyChanged=false;$('paymentMonth').value=todayLocal.slice(0,7);$('payPhone').value=m.data.phone||'';$('paySelectedMember').textContent='Selected: '+(m.data.name||'Member')+' • '+m.memberId+' • '+(m.kind==='offline'?'Offline member':'Registered member')+' • Lucky: '+((z.luckyNumbers||[]).join(', ')||'—');paymentAmountManuallyChanged=false;$('amount').value=z.monthlyAmount||Number(z.shares||1)*3000;renderPendingMonthSuggestions(m);};
