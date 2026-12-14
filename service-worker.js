@@ -1,15 +1,10 @@
-const CACHE_NAME="aditya-jewellers-shell-v6";
-const APP_SCOPE="/aditya-jewellers/";
-const PRECACHE=[APP_SCOPE,APP_SCOPE+"manifest.json",APP_SCOPE+"icons/aditya-launcher-192.jpg",APP_SCOPE+"icons/aditya-icon.svg"];
+const CACHE_NAME="aditya-jewellers-shell-v7";
+const PRECACHE=["/","/index.html","/manifest.json","/icons/aditya-launcher-192.jpg","/icons/aditya-icon.svg"];
 self.addEventListener("install",event=>{
- event.waitUntil(caches.open(CACHE_NAME)
-  .then(cache=>cache.addAll(PRECACHE))
-  .then(()=>self.skipWaiting()));
+ event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(PRECACHE)).then(()=>self.skipWaiting()));
 });
 self.addEventListener("activate",event=>{
- event.waitUntil(caches.keys()
-  .then(keys=>Promise.all(keys.filter(key=>key!==CACHE_NAME).map(key=>caches.delete(key))))
-  .then(()=>self.clients.claim()));
+ event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));
 });
 self.addEventListener("fetch",event=>{
  const request=event.request;
@@ -20,7 +15,7 @@ self.addEventListener("fetch",event=>{
   event.respondWith(fetch(request).catch(()=>new Response("<!doctype html><meta name='viewport' content='width=device-width'><title>Offline</title><main style='font-family:Arial;padding:2rem;color:#35101b'><h2>Aditya Jewellers</h2><p>Internet connection is required to securely access your account. Please reconnect and try again.</p></main>",{headers:{"Content-Type":"text/html; charset=utf-8"}})));
   return;
  }
- if(url.pathname.endsWith("/manifest.json")||url.pathname.endsWith("/aditya-icon.svg")||url.pathname.endsWith("/aditya-launcher-192.jpg")){
+ if(url.pathname==="/manifest.json"||url.pathname==="/icons/aditya-icon.svg"||url.pathname==="/icons/aditya-launcher-192.jpg"){
   event.respondWith(caches.match(request).then(hit=>hit||fetch(request)));
  }
 });
