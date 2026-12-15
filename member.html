@@ -386,7 +386,7 @@ async function loadDuesSummary(u){
   const fmtMonth=k=>{const z=k.split('-').map(Number);return new Date(z[0],z[1]-1,1).toLocaleDateString('en-IN',{month:'short',year:'numeric'});};
   const labels={paid:'PAID',upcoming:'UPCOMING',due:'DUE',overdue:'OVERDUE',partial:'PARTIALLY PAID',exempt:'WINNING SHARE — NO FUTURE INSTALLMENT'};
   const classes={paid:'status-paid',upcoming:'status-upcoming',due:'status-due',overdue:'status-overdue',partial:'status-partial',exempt:'status-paid'};
-  root.innerHTML='<div class="tracker-head"><div><b>Payment Progress</b><div class="muted">'+paidCount+' of '+all.length+' installments fully paid'+(partialCount?' • '+partialCount+' partially paid':'')+'</div></div><b>'+progress+'%</b></div>'+
+  root.innerHTML='<div class="tracker-head"><div><b>Payment Progress</b><div class="muted">'+paidCount+' of '+all.filter(x=>x.status!=='exempt').length+' payable installments fully paid'+(partialCount?' • '+partialCount+' partially paid':'')+'</div></div><b>'+progress+'%</b></div>'+
    '<div class="progress-track"><div class="progress-fill" style="width:'+progress+'%"></div></div>'+
    '<div class="grid"><div class="stat"><small>Total Scheduled</small><strong>'+money(totalScheduled)+'</strong></div>'+
    '<div class="stat"><small>Total Paid</small><strong style="color:#21845e">'+money(totalPaid)+'</strong></div>'+
