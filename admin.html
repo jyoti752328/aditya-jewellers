@@ -172,7 +172,8 @@ document.getElementById('members').addEventListener('click',async ev=>{
  btn.disabled=true;try{await functions.httpsCallable('adminDeleteMemberAccount')({uid});msg('memberLoadMsg','Member and linked records deleted. Refreshing list…');await loadAdminReports();}
  catch(e){btn.disabled=false;alert('Could not delete member: '+(e.message||e));}
 });
-function monthKeyAfter(start,offset){if(!/^\\d{4}-\\d{2}$/.test(start))return '';const [y,m]=start.split('-').map(Number),d=new Date(y,m-1+offset,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}\nfunction monthKeysBetween(start,end){const out=[];if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return out;let [y,m]=start.split('-').map(Number);while(true){const key=y+'-'+String(m).padStart(2,'0');if(key>end)break;out.push(key);m++;if(m===13){m=1;y++;}}return out;}
+function monthKeyAfter(start,offset){if(!/^\d{4}-\d{2}$/.test(start))return '';const [y,m]=start.split('-').map(Number),d=new Date(y,m-1+offset,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+function monthKeysBetween(start,end){const out=[];if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return out;let [y,m]=start.split('-').map(Number);while(true){const key=y+'-'+String(m).padStart(2,'0');if(key>end)break;out.push(key);m++;if(m===13){m=1;y++;}}return out;}
 let duesRowsCache=[];
 function fullMemberLedgerMarkup(m){
  const membershipHtml=(m.memberships||[]).map(a=>{
