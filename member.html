@@ -281,7 +281,8 @@ function renderGroups(){
   const currentMonth=new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0'),activeShares=Math.max(0,Number(m.shares||1)-memberExemptedShares(m,currentMonth)),exemptions=Object.entries(m.shareExemptions||{}).filter(([n,x])=>(m.luckyNumbers||[]).map(String).includes(String(n))&&x&&x.effectiveFromMonth).map(([n,x])=>'Lucky '+n+' stopped from '+x.effectiveFromMonth);
   div.innerHTML='<h3>'+esc(m.groupName||m.groupId)+'</h3>'+
    '<div class="row"><span>Shares</span><b>'+Number(m.shares||1)+'</b></div>'+
-   '<div class="row"><span>Active paying shares</span><b>'+activeShares+'</b></div>'+\n   '<div class="row"><span>Monthly installment</span><b>'+money(memberMonthlyDue(m,currentMonth))+'</b></div>'+(exemptions.length?'<p class="muted">'+esc(exemptions.join(' • '))+'</p>':'')+
+   '<div class="row"><span>Active paying shares</span><b>'+activeShares+'</b></div>'+
+   '<div class="row"><span>Monthly installment</span><b>'+money(memberMonthlyDue(m,currentMonth))+'</b></div>'+(exemptions.length?'<p class="muted">'+esc(exemptions.join(' • '))+'</p>':'')+
    '<div><b>Lucky Numbers</b><div>'+nums+'</div></div>'+
    '<p><a class="btn" href="upi-member.html?group='+encodeURIComponent(m.groupId)+'">Pay this Group</a></p>';
   root.append(div);
