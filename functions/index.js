@@ -191,7 +191,7 @@ async function startManagedFirestoreExport(){
  const auth=new GoogleAuth({scopes:["https://www.googleapis.com/auth/cloud-platform"]});
  const client=await auth.getClient();
  const url="https://firestore.googleapis.com/v1/projects/"+projectId+"/databases/(default):exportDocuments";
- const response=await client.request({url,method:"POST",data:{outputUriPrefix}});
+ const response=await client.request({url,method:"POST",data:{outputUriPrefix,collectionIds:[]}});
  const operation=response.data&&response.data.name;
  if(!operation)throw new Error("Firestore export did not return an operation name.");
  console.log("Firestore backup export started",JSON.stringify({operation,outputUriPrefix,projectId}));
