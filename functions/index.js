@@ -2,6 +2,10 @@ const {onCall,HttpsError}=require("firebase-functions/v2/https");
 const {initializeApp}=require("firebase-admin/app");
 const {getAuth}=require("firebase-admin/auth");
 const {getFirestore,FieldValue}=require("firebase-admin/firestore");
+const {onSchedule}=require("firebase-functions/v2/scheduler");
+const {defineString}=require("firebase-functions/params");
+const {GoogleAuth}=require("google-auth-library");
+const FIRESTORE_BACKUP_BUCKET=defineString("FIRESTORE_BACKUP_BUCKET");
 initializeApp();const db=getFirestore();const ADMIN_UID="XfGHOAvHmgaJiMgZcf989LoMQE22";
 exports.activateInvitedMember=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
  if(!request.auth)throw new HttpsError("unauthenticated","Verify mobile OTP first.");
@@ -171,4 +175,43 @@ exports.adminDeletePayment=onCall({region:"asia-south1",maxInstances:5},async(re
  const batch=db.batch();batch.delete(ref);linked.docs.forEach(d=>batch.delete(d.ref));
  await batch.commit();
  return {success:true,deletedPaymentId:paymentId,deletedDayBookEntries:linked.size};
+});
+
+
+// Firestore backup: managed export preserves Firestore-native values and document structure.
+// Configure a private Cloud Storage bucket in FIRESTORE_BACKUP_BUCKET before deployment.
+// The Functions runtime service account needs Datastore Import Export Admin and Storage Object Creator.
+async function startManagedFirestoreExport(){
+ const bucket=String(FIRESTORE_BACKUP_BUCKET.value()||"").trim();
+ if(!bucket||bucket.includes("/")||bucket.includes("gs://"))throw new Error("Set FIRESTORE_BACKUP_BUCKET to the name of a private Google Cloud Storage bucket.");
+ const projectId=process.env.GCLOUD_PROJECT||process.env.GCP_PROJECT;
+ if(!projectId)throw new Error("Firebase project ID is unavailable in this runtime.");
+ const now=new Date(),stamp=now.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
+ const outputUriPrefix="gs://"+bucket+"/firestore-backups/"+stamp;
+ const auth=new GoogleAuth({scopes:["https://www.googleapis.com/auth/cloud-platform"]});
+ const client=await auth.getClient();
+ const url="https://firestore.googleapis.com/v1/projects/"+projectId+"/databases/(default):exportDocuments";
+ const response=await client.request({url,method:"POST",data:{outputUriPrefix}});
+ const operation=response.data&&response.data.name;
+ if(!operation)throw new Error("Firestore export did not return an operation name.");
+ console.log("Firestore backup export started",JSON.stringify({operation,outputUriPrefix,projectId}));
+ return {operation,outputUriPrefix,projectId};
+}
+
+exports.scheduledFirestoreBackup=onSchedule({
+ schedule:"0 2 * * *",
+ timeZone:"Asia/Kolkata",
+ region:"asia-south1",
+ timeoutSeconds:540,
+ memory:"512MiB",
+ maxInstances:1
+},async()=>{
+ const result=await startManagedFirestoreExport();
+ console.log("Scheduled Firestore backup accepted",JSON.stringify(result));
+});
+
+exports.adminRunFirestoreBackup=onCall({region:"asia-south1",maxInstances:1},async(request)=>{
+ if(!request.auth||request.auth.uid!==ADMIN_UID)throw new HttpsError("permission-denied","Only the authorized Admin can start a Firestore backup.");
+ try{return {success:true,...await startManagedFirestoreExport()};}
+ catch(error){console.error("Manual Firestore backup failed",error);throw new HttpsError("failed-precondition","Backup could not start. Check the backup bucket setting and Cloud Functions service-account permissions.",{reason:error.message});}
 });
