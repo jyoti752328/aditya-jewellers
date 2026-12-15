@@ -1,1 +1,13 @@
-{"name":"aditya-jewellers-functions","private":true,"engines":{"node":"20"},"main":"index.js","dependencies":{"firebase-admin":"^13.0.2","firebase-functions":"^6.3.2"}}
+{
+  "name": "aditya-jewellers-functions",
+  "private": true,
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.2",
+    "google-auth-library": "^9.15.1"
+  }
+}
