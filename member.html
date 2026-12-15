@@ -270,15 +270,18 @@ auth.onAuthStateChanged(async u=>{
  }
 });
 
+function memberExemptedShares(a,month){const nums=new Set((a.luckyNumbers||[]).map(String));return Object.entries(a.shareExemptions||{}).filter(([n,x])=>nums.has(String(n))&&x&&x.effectiveFromMonth&&String(x.effectiveFromMonth)<=String(month)).length;}
+function memberMonthlyDue(a,month){return Math.max(0,Number(a.shares||1)-memberExemptedShares(a,month))*3000;}
 function renderGroups(){
  const root=$('groups');root.innerHTML='';
  if(!memberships.length){root.textContent='Your Group assignment is pending with Admin.';return;}
  memberships.forEach(m=>{
   const div=document.createElement('div');div.className='group';
   const nums=(m.luckyNumbers||[]).map(n=>'<span class="pill">Lucky No. '+esc(n)+'</span>').join('');
+  const currentMonth=new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0'),activeShares=Math.max(0,Number(m.shares||1)-memberExemptedShares(m,currentMonth)),exemptions=Object.entries(m.shareExemptions||{}).filter(([n,x])=>(m.luckyNumbers||[]).map(String).includes(String(n))&&x&&x.effectiveFromMonth).map(([n,x])=>'Lucky '+n+' stopped from '+x.effectiveFromMonth);
   div.innerHTML='<h3>'+esc(m.groupName||m.groupId)+'</h3>'+
    '<div class="row"><span>Shares</span><b>'+Number(m.shares||1)+'</b></div>'+
-   '<div class="row"><span>Monthly installment</span><b>'+money(Number(m.monthlyAmount||Number(m.shares||1)*3000))+'</b></div>'+
+   '<div class="row"><span>Active paying shares</span><b>'+activeShares+'</b></div>'+\n   '<div class="row"><span>Monthly installment</span><b>'+money(memberMonthlyDue(m,currentMonth))+'</b></div>'+(exemptions.length?'<p class="muted">'+esc(exemptions.join(' • '))+'</p>':'')+
    '<div><b>Lucky Numbers</b><div>'+nums+'</div></div>'+
    '<p><a class="btn" href="upi-member.html?group='+encodeURIComponent(m.groupId)+'">Pay this Group</a></p>';
   root.append(div);
@@ -354,15 +357,15 @@ async function loadDuesSummary(u){
   for(const m of memberships){
    const gs=await db.collection('groups').doc(m.groupId).get(),gd=gs.exists?gs.data():{};
    if(!gd.schemeStartMonth)continue;
-   const monthlyDue=Number(m.monthlyAmount||Number(m.shares||1)*3000),duration=Math.max(1,Math.min(60,Number(gd.durationMonths||20)));
+   const duration=Math.max(1,Math.min(60,Number(gd.durationMonths||20)));
    const fromDay=Math.max(1,Math.min(28,Number(gd.collectionFromDay||20))),untilDay=Math.max(fromDay,Math.min(31,Number(gd.collectionToDay||25)));
    let [year,month]=String(gd.schemeStartMonth).split('-').map(Number);
    for(let i=0;i<duration;i++){
     const key=year+'-'+String(month).padStart(2,'0');
-    const monthPayments=payments.filter(p=>p.groupId===m.groupId&&String(p.paymentMonth||String(p.paymentDate||'').slice(0,7))===key);
-    const paid=monthPayments.reduce((s,p)=>s+Number(p.amount||0),0),balance=Math.max(0,monthlyDue-paid);
-    let status='upcoming';
-    if(balance===0)status='paid';else if(paid>0)status='partial';else if(key<todayKey)status='overdue';
+    const monthlyDue=memberMonthlyDue(m,key),monthPayments=payments.filter(p=>p.groupId===m.groupId&&(Array.isArray(p.monthAllocations)?p.monthAllocations.some(a=>a.month===key):String(p.paymentMonth||String(p.paymentDate||'').slice(0,7))===key));
+    const paid=monthPayments.reduce((sum,p)=>sum+(Array.isArray(p.monthAllocations)?p.monthAllocations.filter(a=>a.month===key).reduce((n,a)=>n+Number(a.amount||0),0):Number(p.amount||0)),0),balance=Math.max(0,monthlyDue-paid);
+    let status=monthlyDue<=0?'exempt':'upcoming';
+    if(status!=='exempt'&&balance===0)status='paid';else if(status!=='exempt'&&paid>0)status='partial';else if(key<todayKey)status='overdue';
     else if(key===todayKey){
      if(todayDay<fromDay)status='upcoming';
      else if(todayDay<=untilDay)status='due';
@@ -370,7 +373,7 @@ async function loadDuesSummary(u){
     }
     if(status==='paid')paidCount++;
     if(status==='partial')partialCount++;
-    totalScheduled+=monthlyDue;totalPaid+=paid;
+    if(status!=='exempt'){totalScheduled+=monthlyDue;totalPaid+=paid;}
     if(status==='upcoming')upcomingTotal+=balance;
     if(status==='due')dueTotal+=balance;
     if(status==='overdue')overdueTotal+=balance;
@@ -380,8 +383,8 @@ async function loadDuesSummary(u){
   }
   const remaining=Math.max(0,totalScheduled-totalPaid),progress=totalScheduled?Math.min(100,Math.round(totalPaid/totalScheduled*100)):0;
   const fmtMonth=k=>{const z=k.split('-').map(Number);return new Date(z[0],z[1]-1,1).toLocaleDateString('en-IN',{month:'short',year:'numeric'});};
-  const labels={paid:'PAID',upcoming:'UPCOMING',due:'DUE',overdue:'OVERDUE',partial:'PARTIALLY PAID'};
-  const classes={paid:'status-paid',upcoming:'status-upcoming',due:'status-due',overdue:'status-overdue',partial:'status-partial'};
+  const labels={paid:'PAID',upcoming:'UPCOMING',due:'DUE',overdue:'OVERDUE',partial:'PARTIALLY PAID',exempt:'WINNING SHARE — NO FUTURE INSTALLMENT'};
+  const classes={paid:'status-paid',upcoming:'status-upcoming',due:'status-due',overdue:'status-overdue',partial:'status-partial',exempt:'status-paid'};
   root.innerHTML='<div class="tracker-head"><div><b>Payment Progress</b><div class="muted">'+paidCount+' of '+all.length+' installments fully paid'+(partialCount?' • '+partialCount+' partially paid':'')+'</div></div><b>'+progress+'%</b></div>'+
    '<div class="progress-track"><div class="progress-fill" style="width:'+progress+'%"></div></div>'+
    '<div class="grid"><div class="stat"><small>Total Scheduled</small><strong>'+money(totalScheduled)+'</strong></div>'+
