@@ -148,6 +148,7 @@ $('saveMember').onclick=async()=>{const b=$('saveMember');b.disabled=true;try{
    primaryMonth=monthAllocations[0]?.month||primaryMonth;
  }else{
    if(!/^\d{4}-\d{2}$/.test(primaryMonth))throw Error('Select an installment month.');
+   const monthDue=daybookMonthlyDue(membership,primaryMonth);if(monthDue<=0)throw Error('No installment is due for '+primaryMonth+' because the winning share is exempt.');if(amount>monthDue+0.009)throw Error('Maximum installment due for '+primaryMonth+' is '+money(monthDue)+'.');
    monthAllocations=[{month:primaryMonth,amount}];
  }
  const group=groups.find(x=>x.id===gid);if(!group)throw Error('Group not found.');
