@@ -183,7 +183,7 @@ function fullMemberLedgerMarkup(m){
   const g=groups.find(x=>x.id===p.groupId)||{},allocation=Array.isArray(p.monthAllocations)&&p.monthAllocations.length?p.monthAllocations.map(x=>esc(x.month)+': '+money(x.amount)).join(' • '):esc(p.paymentMonth||String(p.paymentDate||'').slice(0,7)||'Month not recorded');
   return '<div class="row">'+esc(p.paymentDate||'Date not recorded')+' • '+money(p.amount)+'<br>Group: '+esc(p.groupName||g.name||p.groupId||'—')+'<br>Installment allocation: '+allocation+'<br><span class="muted">'+(p.isTest?'TEST PAYMENT — excluded':'GENUINE PAYMENT')+' • '+esc(p.paymentMode||'')+' • Receipt: '+esc(p.receiptNo||'—')+'</span></div>';
  }).join('')||'<p class="muted">No payment records found.</p>';
- return '<details style="margin-top:10px"><summary style="cursor:pointer;color:#245b83;font-weight:bold">View Full Member Ledger</summary><div style="padding:8px 0"><b>Group memberships & share balances</b>'+membershipHtml+'<b>All payment entries</b>'+records+'<p class="muted">Test entries are shown separately and are not included in genuine collection.</p></div></details>';
+ return '<div class="member-ledger" hidden style="margin-top:10px;padding:10px;border:1px solid #eadfca;border-radius:9px"><b>Full Member Ledger</b><div style="padding:8px 0"><b>Group memberships & share balances</b>'+membershipHtml+'<b>All payment entries</b>'+records+'<p class="muted">Test entries are shown separately and are not included in genuine collection.</p></div></div>';
 }
 function renderDuesFiltered(){
  const search=String($('duesSearch')?.value||'').trim().toLowerCase(),gid=$('duesGroupFilter')?.value||'',status=$('duesStatusFilter')?.value||'ALL',list=$('duesList'),customerList=$('customerPendingList'),count=$('duesFilterCount');
@@ -196,7 +196,7 @@ function renderDuesFiltered(){
  [...customers.values()].sort((a,b)=>b.total-a.total||a.member.name.localeCompare(b.member.name)).forEach(x=>{
   const div=document.createElement('div');div.className='item';
   const months=x.items.sort((a,b)=>a.month.localeCompare(b.month)||String(a.group.name||a.group.id).localeCompare(String(b.group.name||b.group.id))).map(r=>r.month+' ['+(r.group.name||r.a.groupName||r.a.groupId)+']: '+money(r.balance)+' '+r.status).join(' • ');
-  div.innerHTML='<b>'+esc(x.member.name)+'</b> • '+esc(x.member.memberId)+'<br>Mobile: '+esc(x.member.phone)+'<br>Old overdue: <b>'+money(x.old)+'</b> • Current pending: <b>'+money(x.current)+'</b><br><b>Total to collect (filtered): '+money(x.total)+'</b><div class="muted" style="margin-top:5px">'+esc(months)+'</div>';
+  div.innerHTML='<button type="button" data-open-member-ledger="'+esc(x.member.uid)+'" aria-expanded="false" style="width:auto;padding:0;margin:0 0 4px;background:transparent;border:0;color:#35101b;text-align:left;text-decoration:underline;font-weight:bold">'+esc(x.member.name)+'</button> • '+esc(x.member.memberId)+'<br>Mobile: '+esc(x.member.phone)+'<br>Old overdue: <b>'+money(x.old)+'</b> • Current pending: <b>'+money(x.current)+'</b><br><b>Total to collect (filtered): '+money(x.total)+'</b><div class="muted" style="margin-top:5px">'+esc(months)+'</div>';
   div.innerHTML+=fullMemberLedgerMarkup(x.member);customerList.append(div);
  });
  visible.sort((x,y)=>x.month.localeCompare(y.month)||x.member.name.localeCompare(y.member.name)||String(x.group.id).localeCompare(String(y.group.id)));
@@ -204,6 +204,7 @@ function renderDuesFiltered(){
  if(!visible.length){customerList.textContent='No matching pending or overdue members found.';list.textContent='No matching unpaid installments.';}
 }
 ['duesSearch','duesGroupFilter','duesStatusFilter'].forEach(id=>$(id)?.addEventListener(id==='duesSearch'?'input':'change',renderDuesFiltered));
+$('customerPendingList')?.addEventListener('click',ev=>{const btn=ev.target.closest('[data-open-member-ledger]');if(!btn)return;const ledger=btn.parentElement.querySelector('.member-ledger');if(!ledger)return;const opening=ledger.hidden;ledger.hidden=!opening;btn.setAttribute('aria-expanded',String(opening));btn.textContent=(opening?'▼ ':'▶ ')+btn.textContent.replace(/^[▼▶] /,'');});
 function renderDuesReport(payments,now=new Date()){
  const list=$('duesList'),summary=$('duesSummary'),customerList=$('customerPendingList');
  list.innerHTML='';summary.innerHTML='';customerList.innerHTML='';
