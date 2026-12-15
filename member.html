@@ -366,8 +366,8 @@ async function loadDuesSummary(u){
     const monthlyDue=memberMonthlyDue(m,key),monthPayments=payments.filter(p=>p.groupId===m.groupId&&(Array.isArray(p.monthAllocations)?p.monthAllocations.some(a=>a.month===key):String(p.paymentMonth||String(p.paymentDate||'').slice(0,7))===key));
     const paid=monthPayments.reduce((sum,p)=>sum+(Array.isArray(p.monthAllocations)?p.monthAllocations.filter(a=>a.month===key).reduce((n,a)=>n+Number(a.amount||0),0):Number(p.amount||0)),0),balance=Math.max(0,monthlyDue-paid);
     let status=monthlyDue<=0?'exempt':'upcoming';
-    if(status!=='exempt'&&balance===0)status='paid';else if(status!=='exempt'&&paid>0)status='partial';else if(key<todayKey)status='overdue';
-    else if(key===todayKey){
+    if(status!=='exempt'&&balance===0)status='paid';else if(status!=='exempt'&&paid>0)status='partial';else if(status!=='exempt'&&key<todayKey)status='overdue';
+    else if(status!=='exempt'&&key===todayKey){
      if(todayDay<fromDay)status='upcoming';
      else if(todayDay<=untilDay)status='due';
      else status='overdue';
