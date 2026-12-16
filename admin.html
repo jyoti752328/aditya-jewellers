@@ -204,7 +204,7 @@ document.getElementById('members').addEventListener('click',async ev=>{
 function monthKeyAfter(start,offset){if(!/^\d{4}-\d{2}$/.test(start))return '';const [y,m]=start.split('-').map(Number),d=new Date(y,m-1+offset,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
 function monthKeysBetween(start,end){const out=[];if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return out;let [y,m]=start.split('-').map(Number);while(true){const key=y+'-'+String(m).padStart(2,'0');if(key>end)break;out.push(key);m++;if(m===13){m=1;y++;}}return out;}
 let duesRowsCache=[];
-function monthName(value){const match=String(value||'').match(/^(\\d{4})-(\\d{2})$/);if(!match)return String(value||'');const y=Number(match[1]),m=Number(match[2]);if(m<1||m>12)return String(value);return new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});}
+function monthName(value){const match=String(value||'').match(/^(\d{4})-(\d{2})$/);if(!match)return String(value||'');const y=Number(match[1]),m=Number(match[2]);if(m<1||m>12)return String(value);return new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});}
 function fullMemberLedgerMarkup(m){
  const membershipHtml=(m.memberships||[]).map(a=>{
   const group=groups.find(g=>g.id===a.groupId)||{},exempt=Object.entries(a.shareExemptions||{}).filter(([n,x])=>(a.luckyNumbers||[]).map(String).includes(String(n))&&x&&x.effectiveFromMonth).map(([n,x])=>'Lucky '+esc(n)+' exempt from '+esc(monthName(x.effectiveFromMonth)));
