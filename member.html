@@ -156,6 +156,7 @@ footer{text-align:center;padding:20px;background:#35101b;color:#f1d58e}
 <section class="card detail-page" id="page-draws">
  <h3>Lucky Draw Results</h3><div id="draws">Loading…</div>
 </section>
+<section class="card detail-page" id="page-referrals"><h3>Refer & Earn</h3><p>Invite new customers to Aditya Jewellers. Rewards are based on approved new members only.</p><div class="item"><div class="muted">Your referral link</div><div id="myReferralLink" style="font-weight:bold;overflow-wrap:anywhere">Loading…</div><button type="button" id="copyReferralLink">Copy Referral Link</button><button type="button" id="shareReferralLink" style="background:#287348;color:white">Share on WhatsApp</button></div><div class="grid"><div class="stat"><small>Approved referrals</small><strong id="refApproved">0</strong></div><div class="stat"><small>Pending verification</small><strong id="refPending">0</strong></div><div class="stat"><small>Total reward</small><strong id="refTotal">₹0</strong></div><div class="stat"><small>Reward paid</small><strong id="refPaid">₹0</strong></div><div class="stat"><small>Reward pending</small><strong id="refBalance">₹0</strong></div></div><div class="item"><b>Reward slabs (total reward)</b><p>2 approved members: ₹500<br>3 approved members: ₹1,000<br>4 approved members: ₹1,500<br>5 or more approved members: ₹2,000</p><small class="muted">Only new customers count. Existing members, duplicate registrations and self-referrals are not eligible. Admin verifies each referral before reward approval.</small></div><h4>My Referral History</h4><div id="referralHistory">Loading…</div></section>
 <section class="card detail-page" id="page-coupons">
  <h3>₹500 Coupon Results</h3><div id="coupons">Loading…</div>
 </section>
@@ -198,7 +199,8 @@ function setupMemberPages(){
   {id:'page-groups',icon:'👥',title:'My Groups & Shares',desc:'Your Groups, share count and permanent lucky numbers'},
   {id:'page-payments',icon:'🧾',title:'Payment History & Receipts',desc:'Digital passbook, receipt downloads and payment status'},
   {id:'page-draws',icon:'🎉',title:'Lucky Draw Results',desc:'Published winners, Member IDs and lucky numbers'},
-  {id:'page-coupons',icon:'🎟️',title:'Coupon Details',desc:'Published monthly ₹500 coupon results'}
+  {id:'page-coupons',icon:'🎟️',title:'Coupon Details',desc:'Published monthly ₹500 coupon results'},
+  {id:'page-referrals',icon:'🎁',title:'Refer & Earn',desc:'Invite new members and track your referral rewards'}
  ];
  const menu=$('memberMenu'),grid=$('menuGrid');
  pages.forEach(p=>{
@@ -262,6 +264,7 @@ auth.onAuthStateChanged(async u=>{
    'Your account and '+memberships.length+' Group membership(s) loaded.':
    'No Group assigned yet. Please contact Admin.';
   renderGroups();
+  await loadMyReferrals(u,m);
   showWelcomePopup(m);
   await Promise.all([
    loadPayments(u,m),loadResults('drawwinners','draws'),
@@ -275,6 +278,19 @@ auth.onAuthStateChanged(async u=>{
  }
 });
 
+let myReferralUrl='';
+function referralReward(n){return n>=5?2000:n===4?1500:n===3?1000:n===2?500:0;}
+async function loadMyReferrals(u,m){
+ const code=u.uid;myReferralUrl=location.origin+location.pathname.replace(/member\\.html$/,'index.html')+'?ref='+encodeURIComponent(code);
+ $('myReferralLink').textContent=myReferralUrl;
+ $('copyReferralLink').onclick=async()=>{try{await navigator.clipboard.writeText(myReferralUrl);$('copyReferralLink').textContent='Copied!';}catch(e){$('myReferralLink').textContent=myReferralUrl+' (Select and copy this link)';}};
+ $('shareReferralLink').onclick=()=>{const text='Join Aditya Jewellers! Register using my referral link: '+myReferralUrl;location.href='https://wa.me/?text='+encodeURIComponent(text);};
+ try{await db.collection('referralCodes').doc(code).set({ownerUid:u.uid,ownerName:m.name||'Member',ownerPhone:m.phone||'',updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+ const snap=await db.collection('referrals').where('referrerUid','==',u.uid).get();const docs=snap.docs.map(d=>({id:d.id,...d.data()}));const approved=docs.filter(x=>x.status==='approved'||x.status==='paid').length,pending=docs.filter(x=>x.status==='pending').length,paid=docs.filter(x=>x.status==='paid').length,total=referralReward(approved);
+ $('refApproved').textContent=approved;$('refPending').textContent=pending;$('refTotal').textContent=money(total);$('refPaid').textContent=money(paid?total:0);$('refBalance').textContent=money(paid?0:total);
+ $('referralHistory').innerHTML=docs.length?docs.map(x=>'<div class="item"><b>'+esc(x.referredName||'New member')+'</b><br><span class="muted">'+esc(x.referredPhone||'')+' • '+esc(x.createdAt&&x.createdAt.toDate?x.createdAt.toDate().toLocaleDateString('en-IN'):'Recently')+'</span><br>Status: <b>'+esc(x.status||'pending')+'</b></div>').join(''):'No referrals yet. Share your link to get started.';
+ }catch(e){$('referralHistory').textContent='Referral details could not load. Please refresh or contact Admin.';}
+}
 function memberExemptedShares(a,month){const nums=new Set((a.luckyNumbers||[]).map(String));return Object.entries(a.shareExemptions||{}).filter(([n,x])=>nums.has(String(n))&&x&&x.effectiveFromMonth&&String(x.effectiveFromMonth)<=String(month)).length;}
 function memberMonthlyDue(a,month){return Math.max(0,Number(a.shares||1)-memberExemptedShares(a,month))*3000;}
 function renderGroups(){
