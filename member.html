@@ -69,16 +69,16 @@ footer{text-align:center;padding:20px;background:#35101b;color:#f1d58e}
 .welcome-box{width:min(100%,420px);background:#fff;border:1px solid #eadbbd;border-radius:20px;padding:24px;text-align:center;box-shadow:0 18px 55px #0004}
 .welcome-box h2{color:#8a632b;margin:8px 0}
 .welcome-groups{text-align:left;background:#fbf4e7;border-radius:12px;padding:12px;margin:14px 0}
-.referral-modal{position:fixed;inset:0;z-index:10001;background:#1b0b12d9;display:flex;align-items:center;justify-content:center;padding:14px}
+.referral-modal{position:fixed;inset:0;z-index:10001;background:#1b0b12d9;display:flex;align-items:center;justify-content:center;padding:10px}
 .referral-modal[hidden]{display:none}
-.referral-modal-card{width:min(100%,470px);max-height:90vh;overflow:auto;background:#fff;border:1px solid #eadbbd;border-radius:20px;padding:20px;box-shadow:0 18px 55px #0005}
-.referral-hero{background:linear-gradient(130deg,#35101b,#70243a);color:#f8e5b5;padding:18px;border-radius:15px;text-align:center;margin-bottom:14px}
-.referral-hero h2{color:#f1d58e;margin:5px 0 8px;font-size:24px}
-.referral-section{background:#fbf7ef;border:1px solid #eadbbd;border-radius:12px;padding:13px;margin:10px 0}
-.referral-section h4{margin:0 0 8px;color:#805b29}
-.referral-line{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #eee3d1;font-size:14px}
+.referral-modal-card{position:relative;width:min(100%,430px);max-height:84vh;overflow:auto;background:#fff;border:1px solid #eadbbd;border-radius:17px;padding:13px;box-shadow:0 18px 55px #0005}
+.referral-hero{background:linear-gradient(130deg,#35101b,#70243a);color:#f8e5b5;padding:10px;border-radius:12px;text-align:center;margin-bottom:9px}
+.referral-hero h2{color:#f1d58e;margin:3px 0 4px;font-size:20px}
+.referral-section{background:#fbf7ef;border:1px solid #eadbbd;border-radius:10px;padding:9px;margin:7px 0}
+.referral-section h4{margin:0 0 5px;color:#805b29;font-size:13px}
+.referral-line{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #eee3d1;font-size:13px}
 .referral-line:last-child{border-bottom:0}
-.referral-modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+.referral-modal-actions{position:sticky;bottom:-13px;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px -13px -13px;padding:9px 13px 13px;background:#fff;border-top:1px solid #eadbbd}
 .referral-modal-actions button{width:100%}
 .referral-secondary{background:#f3e7d0;color:#65451f}
 .referral-wallet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -195,9 +195,9 @@ footer{text-align:center;padding:20px;background:#35101b;color:#f1d58e}
   <p style="margin:6px 0 12px;line-height:1.5">You can earn from <b>both schemes separately</b>. Reward is credited only after the referred new member's first genuine installment in that scheme is received and recorded by Admin.</p>
   <div class="referral-section"><h4>GOLD KITTY – 50 / 100 MEMBER GROUPS</h4><div class="referral-line"><span>2 qualifying members</span><b>₹500 total</b></div><div class="referral-line"><span>3 qualifying members</span><b>₹1,000 total</b></div><div class="referral-line"><span>4 qualifying members</span><b>₹1,500 total</b></div><div class="referral-line"><span>5 qualifying members</span><b>₹2,000 total</b></div><div class="referral-line"><span>Every member after 5</span><b>+₹500</b></div></div>
   <div class="referral-section"><h4>INVESTMENT GOLD PLAN – PER MEMBER</h4><div class="referral-line"><span>₹1,000 monthly plan</span><b>₹200</b></div><div class="referral-line"><span>₹2,000 monthly plan</span><b>₹300</b></div><div class="referral-line"><span>₹3,000 monthly plan</span><b>₹500</b></div><div class="referral-line"><span>₹4,000 monthly plan</span><b>₹700</b></div><div class="referral-line"><span>₹5,000–₹10,000 plan</span><b>₹1,000</b></div></div>
-  <div class="referral-section"><h4>YOUR REWARD WALLET</h4><div class="referral-wallet-grid"><div class="referral-wallet-tile"><small>Total earned</small><b id="popupRefTotal">₹0</b></div><div class="referral-wallet-tile"><small>Paid</small><b id="popupRefPaid">₹0</b></div><div class="referral-wallet-tile"><small>Pending payout</small><b id="popupRefPending">₹0</b></div><div class="referral-wallet-tile"><small>Qualified referrals</small><b id="popupRefCount">0</b></div></div></div>
+  
   <p class="muted">Only new customers count. Existing members, duplicate registrations and self-referrals are not eligible. If one referred member joins both schemes, you can earn rewards from both.</p>
-  <div class="referral-modal-actions"><button type="button" id="referralPopupShare">Share Referral Link</button><button type="button" class="referral-secondary" id="referralPopupClose">Close</button></div>
+  <div class="referral-modal-actions"><button type="button" class="referral-secondary" id="referralPopupClose">Close</button><button type="button" id="referralPopupShare">Share Referral Link</button></div>
  </div>
 </div>
 <footer>ADITYA JEWELLERS • DELHI</footer>
@@ -315,7 +315,7 @@ async function loadMyReferrals(u,m){
  $('shareReferralLink').onclick=()=>{const text='Join Aditya Jewellers! Register using my referral link: '+myReferralUrl;location.href='https://wa.me/?text='+encodeURIComponent(text);};
  try{await db.collection('referralCodes').doc(code).set({ownerUid:u.uid,ownerName:m.name||'Member',ownerPhone:m.phone||'',updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
  const snap=await db.collection('referrals').where('referrerUid','==',u.uid).get();const docs=snap.docs.map(d=>({id:d.id,...d.data()}));const kittyApproved=docs.filter(x=>x.status==='approved'||x.status==='paid').length,kittyPending=docs.filter(x=>x.status==='pending').length,kittyPaid=docs.filter(x=>x.status==='paid').length,kittyTotal=referralReward(kittyApproved),kittyPaidTotal=kittyApproved>0&&kittyPaid===kittyApproved?kittyTotal:0,investmentTotal=docs.filter(x=>['approved','paid'].includes(x.investmentRewardStatus)).reduce((n,x)=>n+Number(x.investmentRewardAmount||0),0),investmentPaid=docs.filter(x=>x.investmentRewardStatus==='paid').reduce((n,x)=>n+Number(x.investmentRewardAmount||0),0),total=kittyTotal+investmentTotal,paidTotal=kittyPaidTotal+investmentPaid;
- $('refApproved').textContent=kittyApproved;$('refPending').textContent=kittyPending;$('refTotal').textContent=money(total);$('refPaid').textContent=money(paidTotal);$('refBalance').textContent=money(total-paidTotal);$('popupRefTotal').textContent=money(total);$('popupRefPaid').textContent=money(paidTotal);$('popupRefPending').textContent=money(total-paidTotal);$('popupRefCount').textContent=String(kittyApproved+docs.filter(x=>['approved','paid'].includes(x.investmentRewardStatus)).length);
+ $('refApproved').textContent=kittyApproved;$('refPending').textContent=kittyPending;$('refTotal').textContent=money(total);$('refPaid').textContent=money(paidTotal);$('refBalance').textContent=money(total-paidTotal);
  $('referralHistory').innerHTML=docs.length?docs.map(x=>'<div class="item"><b>'+esc(x.referredName||'New member')+'</b><br><span class="muted">'+esc(x.referredPhone||'')+' • '+esc(x.createdAt&&x.createdAt.toDate?x.createdAt.toDate().toLocaleDateString('en-IN'):'Recently')+'</span><br>Gold Kitty: <b>'+esc(x.status||'pending')+'</b><br>Investment Plan: <b>'+esc(x.investmentRewardStatus||'Not joined / pending')+'</b>'+(Number(x.investmentRewardAmount||0)?' • Reward '+money(x.investmentRewardAmount):'')+'</div>').join(''):'No referrals yet. Share your link to get started.';
  }catch(e){$('referralHistory').textContent='Referral details could not load. Please refresh or contact Admin.';}
 }
