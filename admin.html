@@ -189,7 +189,7 @@ document.getElementById('members').addEventListener('click',async ev=>{
   return;
  }
  const registeredEdit=ev.target.closest('[data-edit-registered]');
- if(registeredEdit){const phone=registeredEdit.dataset.editRegistered||'';document.querySelector('[data-home]')?.click();document.querySelector('[data-page="groupsPage"]')?.click();document.querySelector('[data-group-panel="assignGroupPanel"]')?.click();$('phone').value=phone;document.getElementById('phone')?.scrollIntoView({behavior:'smooth',block:'center'});return;}
+ if(registeredEdit){const phone=registeredEdit.dataset.editRegistered||'';document.querySelector('[data-shortcut="groups"]')?.click();document.querySelector('#groupsPage [data-group-panel="assignGroupPanel"]')?.click();$('phone').value=phone;document.getElementById('phone')?.scrollIntoView({behavior:'smooth',block:'center'});return;}
  const actionBtn=ev.target.closest('[data-member-action]');
  if(actionBtn){
   const uid=actionBtn.dataset.memberUid,member=memberReportCache.find(m=>m.uid===uid);if(!member)return;
