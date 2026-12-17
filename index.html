@@ -68,7 +68,8 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
      const codeDoc=await db.collection("referralCodes").doc(referralCode).get();
      if(codeDoc.exists && codeDoc.data().ownerUid===referralCode){
        const referralRef=db.collection("referrals").doc(registeredUser.uid);
-       await referralRef.set({referrerUid:referralCode,referredUid:registeredUser.uid,referredName:name,referredPhone:phone,status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+       try{await referralRef.set({referrerUid:referralCode,referredUid:registeredUser.uid,referredName:name,referredPhone:phone,status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
+       catch(referralError){console.warn("Referral could not be recorded. Admin can review after Firestore rules are published.",referralError);}
      }
    }
  }
