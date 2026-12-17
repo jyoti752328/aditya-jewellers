@@ -35,6 +35,26 @@ service cloud.firestore {
         allow update, delete: if isAdmin();
       }
     }
+    // Refer & Earn: members publish their own referral code; only Admin can verify and pay referrals.
+    match /referralCodes/{code} {
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow create, update: if signedIn() && request.resource.data.ownerUid == request.auth.uid
+        && code == request.auth.uid
+        && request.resource.data.keys().hasOnly(['ownerUid','ownerName','ownerPhone','updatedAt']);
+      allow delete: if isAdmin();
+    }
+    match /referrals/{referralId} {
+      allow create: if signedIn() && referralId == request.auth.uid
+        && request.resource.data.referredUid == request.auth.uid
+        && request.resource.data.referrerUid is string
+        && request.resource.data.referrerUid != request.auth.uid
+        && get(/databases/$(database)/documents/referralCodes/$(request.resource.data.referrerUid)).data.ownerUid == request.resource.data.referrerUid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['referrerUid','referredUid','referredName','referredPhone','status','createdAt']);
+      allow read: if isAdmin() || (signedIn() && resource.data.referrerUid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
     match /passwordResetRequests/{requestId} { allow read: if isAdmin(); allow create, update, delete: if false; }
     match /memberInvites/{token} {
       allow get: if isAdmin() || (resource.data.status == 'unused' && resource.data.expiresAt > request.time);
