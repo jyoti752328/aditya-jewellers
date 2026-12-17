@@ -48,6 +48,7 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
  if(name.length<2)throw Error("Enter your full name.");if(!/^\d{10}$/.test(phone))throw Error("Enter a valid 10-digit mobile number.");if(phone!==verifiedPhone||!verifiedPhoneUser)throw Error("Verify your mobile number with OTP first.");if(pw.length<6)throw Error("Password must be at least 6 characters.");if(pw!==confirm)throw Error("Passwords do not match.");
  let registeredUser=verifiedPhoneUser;
  const userRef=db.collection("users").doc(registeredUser.uid);
+ const referralCode=new URLSearchParams(location.search).get("ref")||"";
  const existing=await userRef.get();
  if(existing.exists){
    const oldData=existing.data()||{};
@@ -63,6 +64,13 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
  }
  if(!existing.exists){
    await userRef.set({name,phone,role:"member",status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   if(referralCode && referralCode!==registeredUser.uid){
+     const codeDoc=await db.collection("referralCodes").doc(referralCode).get();
+     if(codeDoc.exists && codeDoc.data().ownerUid===referralCode){
+       const referralRef=db.collection("referrals").doc(registeredUser.uid);
+       await referralRef.set({referrerUid:referralCode,referredUid:registeredUser.uid,referredName:name,referredPhone:phone,status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+     }
+   }
  }
  $("regMsg").textContent=existing.exists?"Registration successful! Your existing member records are being opened.":"Registration successful! Your account is created. Admin will assign your Group, Member ID, Shares and Lucky Numbers.";
  await registeredUser.reload();
