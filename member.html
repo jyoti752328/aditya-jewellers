@@ -591,22 +591,56 @@ function showWelcomePopup(m){
 
 async function loadResults(collection,target){
  try{
-  const ids=memberships.map(x=>x.groupId).filter(Boolean);
-  $(target).innerHTML='';
-  if(!ids.length){$(target).textContent='Results will appear after Group assignment.';return;}
+  const ids=[...new Set(memberships.map(x=>x.groupId).filter(Boolean))];
+  const root=$(target);
+  root.innerHTML='';
+  if(!ids.length){root.textContent='Results will appear after Group assignment.';return;}
   let all=[];
   for(const id of ids){
    const s=await db.collection(collection).where('groupId','==',id).get();
-   s.forEach(d=>all.push(d.data()));
+   s.forEach(d=>all.push({...d.data(),_groupId:id}));
   }
   all.sort((a,b)=>String(b.month||'').localeCompare(String(a.month||'')));
-  if(!all.length){$(target).textContent='No results published yet.';return;}
+  if(!all.length){root.textContent='No results published yet.';return;}
+
+  if(collection==='drawwinners'){
+   const groupNames=new Map();
+   memberships.forEach(m=>{if(m.groupId)groupNames.set(m.groupId,m.groupName||m.groupId);});
+   const select=document.createElement('select');
+   select.id='drawResultGroupFilter';
+   select.style.cssText='width:100%;padding:12px;border:1px solid #dfd4c2;border-radius:10px;font-size:15px;background:#fff;margin:8px 0 12px';
+   ids.forEach((id,index)=>{
+    const option=document.createElement('option');
+    option.value=id;option.textContent=groupNames.get(id)||id;
+    select.append(option);
+   });
+   const list=document.createElement('div');
+   root.append(select,list);
+   function renderGroupResults(){
+    const selected=select.value;
+    const rows=all.filter(x=>x._groupId===selected);
+    list.innerHTML='';
+    if(!rows.length){list.textContent='No lucky draw results published for this Group yet.';return;}
+    rows.forEach(x=>{
+     const box=document.createElement('div');box.className='item';
+     box.innerHTML='<b>'+esc(x.groupName||groupNames.get(selected)||selected)+' • '+esc(x.month||'Month not recorded')+'</b>'+
+      '<div class="row"><span>Winner</span><b>'+esc(x.winnerName||'-')+'</b></div>'+
+      '<div class="row"><span>Member ID</span><b>'+esc(x.memberId||'-')+'</b></div>'+
+      '<div class="row"><span>Winning Lucky Number</span><b>'+esc(x.luckyNumber||'-')+'</b></div>'+
+      '<div class="row"><span>Prize</span><b>'+esc(x.prize||'Gold worth ₹60,000')+'</b></div>'+
+      '<div class="muted">Draw published '+esc(x.publishedAt&&x.publishedAt.toDate?x.publishedAt.toDate().toLocaleDateString('en-IN'):'date not recorded')+'</div>';
+     list.append(box);
+    });
+   }
+   select.addEventListener('change',renderGroupResults);
+   renderGroupResults();
+   return;
+  }
+
   all.forEach(x=>{
    const d=document.createElement('div');d.className='item';
-   d.textContent=collection==='drawwinners'?
-    `${x.groupName||x.groupId} • ${x.month} • Draw published ${x.publishedAt&&x.publishedAt.toDate?x.publishedAt.toDate().toLocaleDateString('en-IN'):'date not recorded'} • Winner ${x.winnerName||'-'} • Member ID ${x.memberId||'-'} • Lucky No. ${x.luckyNumber||'-'} • ${x.prize||'Gold worth ₹60,000'}`:
-    `${x.groupName||x.groupId} • ${x.month} • Coupon ${x.couponNo} • ${x.memberName||'-'} • Member ID ${x.memberId||'-'} • Lucky No. ${x.luckyNumber||'-'} • ₹${x.amount||500}`;
-   $(target).append(d);
+   d.textContent=`${x.groupName||x.groupId} • ${x.month} • Coupon ${x.couponNo} • ${x.memberName||'-'} • Member ID ${x.memberId||'-'} • Lucky No. ${x.luckyNumber||'-'} • ₹${x.amount||500}`;
+   root.append(d);
   });
  }catch(e){$(target).textContent='Could not load results: '+e.message;}
 }
