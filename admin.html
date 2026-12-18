@@ -654,16 +654,45 @@ async function resolveDrawWinner(d){
 }
 async function loadPublishedDrawResults(){
  const root=$('drawResultsList');if(!root)return;
- msg('drawResultsMsg','Loading all published winners…');
+ msg('drawResultsMsg','Loading published winners…');
  try{
   const snap=await db.collection('drawwinners').get();
   const docs=snap.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>String(b.month||'').localeCompare(String(a.month||''))||(b.publishedAt?.toMillis?.()||0)-(a.publishedAt?.toMillis?.()||0));
   if(!docs.length){root.textContent='No Lucky Draw results have been published yet.';msg('drawResultsMsg','0 published results.');return;}
   const rows=[];
-  for(const d of docs){const person=await resolveDrawWinner(d);rows.push('<div class="row"><b>'+esc(d.groupName||groups.find(g=>g.id===d.groupId)?.name||d.groupId||'Group')+' • '+esc(monthName(d.month||'Month not recorded'))+'</b><br>Winning Lucky Number: <b>'+esc(d.luckyNumber||'—')+'</b><br>Winner: <b>'+esc(person.name)+'</b><br>Member ID: '+esc(person.memberId)+'<br>Prize: '+esc(d.prize||'—')+'</div>');}
-  root.innerHTML=rows.join('');msg('drawResultsMsg',docs.length+' published result(s). Latest results shown first.');
+  for(const d of docs){
+   const person=await resolveDrawWinner(d);
+   rows.push({...d,_winnerName:person.name,_memberId:person.memberId});
+  }
+  const groupMap=new Map();
+  rows.forEach(d=>{
+   const id=String(d.groupId||'');
+   if(id)groupMap.set(id,d.groupName||groups.find(g=>g.id===id)?.name||id);
+  });
+  const select=document.createElement('select');
+  select.id='adminDrawGroupFilter';
+  select.style.cssText='width:100%;padding:12px;border:1px solid #d8c8ad;border-radius:8px;margin:8px 0 12px';
+  [...groupMap.entries()].sort((a,b)=>a[1].localeCompare(b[1])).forEach(([id,name])=>{
+   const option=document.createElement('option');option.value=id;option.textContent=name;select.append(option);
+  });
+  const list=document.createElement('div');
+  root.innerHTML='';root.append(select,list);
+  function renderAdminDrawResults(){
+   const selected=select.value,filtered=rows.filter(d=>String(d.groupId||'')===selected);
+   list.innerHTML='';
+   if(!filtered.length){list.textContent='No Lucky Draw results published for this Group yet.';return;}
+   for(const d of filtered){
+    const box=document.createElement('div');box.className='row';
+    box.innerHTML='<b>'+esc(d.groupName||groupMap.get(selected)||selected)+' • '+esc(monthName(d.month||'Month not recorded'))+'</b><br>Winning Lucky Number: <b>'+esc(d.luckyNumber||'—')+'</b><br>Winner: <b>'+esc(d._winnerName)+'</b><br>Member ID: '+esc(d._memberId)+'<br>Prize: '+esc(d.prize||'—');
+    list.append(box);
+   }
+   msg('drawResultsMsg',filtered.length+' result(s) for '+(groupMap.get(selected)||selected)+'.');
+  }
+  select.addEventListener('change',renderAdminDrawResults);
+  renderAdminDrawResults();
  }catch(e){root.textContent='Could not load published results: '+e.message;msg('drawResultsMsg','Error loading results.');}
 }
+
 $('refreshDrawResults').onclick=loadPublishedDrawResults;
 function nextMonthKey(ym){const [y,m]=String(ym||'').split('-').map(Number);if(!y||!m||m<1||m>12)throw Error('Invalid draw month.');const d=new Date(y,m,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
 async function locateLuckyMembership(gid,lucky){
