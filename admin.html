@@ -13,7 +13,16 @@ input,select,button{font:inherit}input,select{background:#fff;border:1px solid #
 .menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.menu-tile{background:#fff;border:1px solid #eadbbd;border-radius:16px;padding:18px 12px;text-align:left;min-height:112px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 5px 18px #35101b08}.menu-tile strong{font-size:15px;line-height:1.3}.menu-tile span{font-size:12px;font-weight:500;color:#806d62}.menu-tile .tile-icon{font-size:24px;color:#9a7133}.page-view{display:none}.page-view.active{display:block}.page-heading{display:flex;align-items:center;gap:12px;margin:8px 0 16px}.back-btn{width:auto;padding:10px 14px;white-space:nowrap}.page-heading h2{font-size:21px;color:#8a632b;margin:0}.page-view .card{margin:12px 0}.row{border-bottom:1px solid #eee;padding:10px 0;overflow-wrap:anywhere}.danger{background:#fff0e9;padding:12px;border-radius:8px}
 a{color:#8a632b;font-weight:bold}
 @media(min-width:650px){.menu-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.menu-tile{min-height:125px;padding:20px}}
-.report-panel{display:none}.report-panel.active-report{display:block}.report-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.report-nav button{margin:0;min-height:48px;font-size:14px}.report-nav button:last-child{grid-column:1/-1}@media(min-width:650px){.report-nav{grid-template-columns:repeat(3,minmax(0,1fr))}}.group-panel{display:none}.group-panel.active-group-panel{display:block}.group-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.group-nav button{margin:0;min-height:48px;font-size:14px}.home-section-title{margin:22px 2px 8px;color:#8a632b;font-size:17px}.admin-search-card{margin:14px 0}.admin-search-row{display:flex;gap:8px;align-items:center}.admin-search-row input{min-width:0;flex:1;margin:0}.admin-search-row button{width:auto;min-width:90px;margin:0}.admin-home .menu-grid{margin:10px 0 16px}.admin-home .menu-tile{min-height:108px}.admin-home .menu-tile .tile-icon{font-size:25px}@media(max-width:420px){.admin-search-row{flex-direction:column;align-items:stretch}.admin-search-row button{width:100%}}</style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#35101b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Aditya Jewellers"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="icons/aditya-icon.svg"></head><body><header><h2>ADITYA JEWELLERS</h2><p>ADMIN CONTROL CENTRE</p></header><main><section class="card" id="adminAccess"><h3>Admin Login</h3><p class="muted">Admin email and password only. Member accounts cannot access this page.</p><input id="adminEmail" type="email" autocomplete="username" placeholder="Admin email address"><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Admin password"><button id="adminLogin" type="button">Admin Login</button><p id="adminStatus" class="status">Please sign in with Admin credentials.</p><button id="logout" type="button" style="display:none">Logout</button></section><div id="dash" style="display:none"><div class="admin-home" id="adminHome">
+.report-panel{display:none}.report-panel.active-report{display:block}.report-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.report-nav button{margin:0;min-height:48px;font-size:14px}.report-nav button:last-child{grid-column:1/-1}@media(min-width:650px){.report-nav{grid-template-columns:repeat(3,minmax(0,1fr))}}.group-panel{display:none}.group-panel.active-group-panel{display:block}.group-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.group-nav button{margin:0;min-height:48px;font-size:14px}.home-section-title{margin:22px 2px 8px;color:#8a632b;font-size:17px}.admin-search-card{margin:14px 0}.admin-search-row{display:flex;gap:8px;align-items:center}.admin-search-row input{min-width:0;flex:1;margin:0}.admin-search-row button{width:auto;min-width:90px;margin:0}.admin-home .menu-grid{margin:10px 0 16px}.admin-home .menu-tile{min-height:108px}.admin-home .menu-tile .tile-icon{font-size:25px}@media(max-width:420px){.admin-search-row{flex-direction:column;align-items:stretch}.admin-search-row button{width:100%}}
+#groups .group-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #eee;overflow:visible}
+#groups .group-row:last-child{border-bottom:0}
+#groups .group-info{flex:1 1 150px;min-width:0;overflow-wrap:anywhere;line-height:1.4}
+#groups .group-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:0 0 auto;flex-wrap:wrap}
+#groups .group-actions button{float:none!important;width:auto!important;min-width:104px;min-height:42px;margin:0!important;padding:9px 12px;white-space:normal;font-size:14px}
+#groups .group-actions .group-audit{background:#526579;color:#fff}
+#groups .group-actions .group-delete{background:#9b2c2c;color:#fff}
+@media(max-width:520px){#groups .group-row{align-items:flex-start;flex-direction:column;gap:9px}#groups .group-info{width:100%;flex:none}#groups .group-actions{width:100%;justify-content:flex-start}#groups .group-actions button{flex:1 1 130px}}
+</style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#35101b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Aditya Jewellers"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="icons/aditya-icon.svg"></head><body><header><h2>ADITYA JEWELLERS</h2><p>ADMIN CONTROL CENTRE</p></header><main><section class="card" id="adminAccess"><h3>Admin Login</h3><p class="muted">Admin email and password only. Member accounts cannot access this page.</p><input id="adminEmail" type="email" autocomplete="username" placeholder="Admin email address"><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Admin password"><button id="adminLogin" type="button">Admin Login</button><p id="adminStatus" class="status">Please sign in with Admin credentials.</p><button id="logout" type="button" style="display:none">Logout</button></section><div id="dash" style="display:none"><div class="admin-home" id="adminHome">
 <div class="home-intro"><h2>Welcome to Admin Dashboard</h2><p>Manage members, payments, collections and scheme activities from one place.</p></div>
 <section class="card admin-search-card"><h3>Search Member</h3><div class="admin-search-row"><input id="adminQuickSearch" type="search" placeholder="Name, mobile number, Member ID or Lucky Number"><button id="adminQuickSearchBtn" type="button">Search</button></div><p class="muted">Find registered and offline members quickly.</p></section>
 <h3 class="home-section-title">Daily Work – Quick Actions</h3>
@@ -96,21 +105,21 @@ async function loadGroups(){
   });
   $('groups').innerHTML='';
   groups.forEach(g=>{
-   const d=document.createElement('div');d.className='row';
-   const info=document.createElement('span');info.textContent=(g.name||g.id)+' • Capacity: '+(g.capacity||'—');
-   const edit=document.createElement('button');edit.type='button';edit.textContent='Edit Group';edit.style.cssText='float:right;padding:7px 12px;margin:0 0 0 8px;width:auto';
+   const d=document.createElement('div');d.className='row group-row';
+   const info=document.createElement('span');info.className='group-info';info.textContent=(g.name||g.id)+' • Capacity: '+(g.capacity||'—');
+   const actions=document.createElement('div');actions.className='group-actions';
+   const edit=document.createElement('button');edit.type='button';edit.textContent='Edit Group';
    edit.onclick=()=>editGroup(g.id,edit);
-   d.append(edit);
+   actions.append(edit);
    const isA1=['a1','group a1'].includes(String(g.name||'').trim().toLowerCase());
    if(isA1){
-    const audit=document.createElement('button');audit.type='button';audit.textContent='Check A1 Payments';audit.style.cssText='float:right;background:#526579;color:#fff;padding:7px 12px;margin:0 0 0 8px;width:auto';
+    const audit=document.createElement('button');audit.type='button';audit.className='group-audit';audit.textContent='Check A1 Payments';
     audit.onclick=()=>checkA1Payments(g.id,audit);
-    d.append(audit);
-    const del=document.createElement('button');del.type='button';del.textContent='Delete A1';del.style.cssText='float:right;background:#9b2c2c;color:#fff;padding:7px 12px;margin:0 0 0 8px;width:auto';
+    const del=document.createElement('button');del.type='button';del.className='group-delete';del.textContent='Delete A1';
     del.onclick=()=>deleteEmptyGroup(g.id,del);
-    d.append(del);
+    actions.append(audit,del);
    }
-   d.append(info);$('groups').append(d);
+   d.append(info,actions);$('groups').append(d);
   });
   if($('scheduleGroup').value)await loadGroupSchedule();
   else msg('schemeMsg',groups.length?'Select a Group to configure its schedule.':'No Groups found in the Groups collection.');
