@@ -433,6 +433,7 @@ async function loadDuesSummary(u){
     month++;if(month===13){month=1;year++;}
    }
   }
+  const fmtMonth=k=>{const z=k.split('-').map(Number);return new Date(z[0],z[1]-1,1).toLocaleDateString('en-IN',{month:'short',year:'numeric'});};
   const reminderRows=all.filter(x=>(x.status==='due'||x.status==='overdue'||x.status==='partial')&&x.balance>0);
   const reminderCount=reminderRows.length,reminderBanner=$('memberReminderBanner'),reminderText=$('memberReminderText'),reminderDetails=$('memberReminderDetails'),bell=$('reminderBell'),bellCount=$('reminderCount');
   if(bellCount)bellCount.textContent=String(reminderCount);
@@ -440,7 +441,6 @@ async function loadDuesSummary(u){
   if(bell)bell.onclick=()=>{if(reminderDetails)reminderDetails.hidden=!reminderDetails.hidden;};
   const viewReminders=$('viewReminders');if(viewReminders)viewReminders.onclick=()=>{if(reminderDetails)reminderDetails.hidden=!reminderDetails.hidden;};
   const remaining=Math.max(0,totalScheduled-totalPaid),progress=totalScheduled?Math.min(100,Math.round(totalPaid/totalScheduled*100)):0;
-  const fmtMonth=k=>{const z=k.split('-').map(Number);return new Date(z[0],z[1]-1,1).toLocaleDateString('en-IN',{month:'short',year:'numeric'});};
   const labels={paid:'PAID',upcoming:'UPCOMING',due:'DUE',overdue:'OVERDUE',partial:'PARTIALLY PAID',exempt:'WINNING SHARE — NO FUTURE INSTALLMENT'};
   const classes={paid:'status-paid',upcoming:'status-upcoming',due:'status-due',overdue:'status-overdue',partial:'status-partial',exempt:'status-paid'};
   root.innerHTML='<div class="tracker-head"><div><b>Payment Progress</b><div class="muted">'+paidCount+' of '+all.filter(x=>x.status!=='exempt').length+' payable installments fully paid'+(partialCount?' • '+partialCount+' partially paid':'')+'</div></div><b>'+progress+'%</b></div>'+
