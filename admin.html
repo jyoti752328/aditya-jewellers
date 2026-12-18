@@ -290,8 +290,24 @@ function renderDuesFiltered(){
   div.innerHTML='<button type="button" data-open-member-ledger="'+esc(x.member.uid)+'" aria-expanded="false" style="width:auto;padding:0;margin:0 0 4px;background:transparent;border:0;color:#35101b;text-align:left;text-decoration:underline;font-weight:bold">'+esc(x.member.name)+'</button> • '+esc(x.member.memberId)+'<br>Mobile: '+esc(x.member.phone)+'<br>Old overdue: <b>'+money(x.old)+'</b> • Current pending: <b>'+money(x.current)+'</b><br><b>Total to collect (filtered): '+money(x.total)+'</b><div class="muted" style="margin-top:5px">'+esc(months)+'</div>';
   div.innerHTML+=fullMemberLedgerMarkup(x.member);customerList.append(div);
  });
- visible.sort((x,y)=>x.month.localeCompare(y.month)||x.member.name.localeCompare(y.member.name)||String(x.group.id).localeCompare(String(y.group.id)));
- visible.forEach(r=>{const div=document.createElement('div');div.className='row';const color=r.status==='OVERDUE'?'#a32626':'#9a681b';div.innerHTML='<b>'+esc(r.member.name)+'</b> • '+esc(r.member.memberId)+'<br>Mobile: '+esc(r.member.phone)+'<br>Group: '+esc(r.group.name||r.a.groupName||r.group.id)+' • Lucky No.: '+esc((r.a.luckyNumbers||[]).join(', ')||'—')+' • Shares: '+Number(r.a.shares||1)+' • Monthly: '+money(r.due)+'<br>Installment Month: '+monthName(r.month)+'<br>Due: '+money(r.due)+' • Paid: '+money(r.paid)+'<br><b style="color:'+color+'">'+r.status+': '+money(r.balance)+'</b>'+(r.member.phone?'<br><a target="_blank" rel="noopener" href="https://wa.me/'+(String(r.member.phone).replace(/[^0-9]/g,'').length===10?'91':'')+String(r.member.phone).replace(/[^0-9]/g,'')+'?text='+encodeURIComponent('Hello '+r.member.name+',\n\nYour '+monthName(r.month)+' installment of '+money(r.balance)+' for '+(r.group.name||r.a.groupName||r.group.id)+' Group is still pending.\n\nKindly make the pending payment at the earliest and share the payment receipt with us.\n\nThank you.\nAditya Jewellers')+'" style="display:inline-block;margin-top:8px;padding:8px 12px;background:#25D366;color:#fff;border-radius:7px;text-decoration:none;font-weight:bold">WhatsApp Reminder</a>':'<br><span class="muted">Mobile number not available for WhatsApp reminder.</span>');list.append(div);});
+ const groupedDues=new Map();
+ visible.forEach(r=>{
+  const key=r.member.uid+'::'+r.group.id;
+  if(!groupedDues.has(key))groupedDues.set(key,{member:r.member,group:r.group,items:[],due:0,paid:0,balance:0});
+  const g=groupedDues.get(key);g.items.push(r);g.due+=r.due;g.paid+=r.paid;g.balance+=r.balance;
+ });
+ [...groupedDues.values()].sort((a,b)=>b.balance-a.balance||a.member.name.localeCompare(b.member.name)).forEach(g=>{
+  const div=document.createElement('div');div.className='row';
+  g.items.sort((a,b)=>a.month.localeCompare(b.month));
+  const monthDetails=g.items.map(r=>monthName(r.month)+': '+money(r.balance)+' '+r.status).join(' • ');
+  const monthList=g.items.map(r=>monthName(r.month)).join(', ');
+  const statusLabel=g.items.some(r=>r.status==='OVERDUE')?'OVERDUE':'PENDING';
+  const color=statusLabel==='OVERDUE'?'#a32626':'#9a681b';
+  const phone=String(g.member.phone||'').replace(/[^0-9]/g,'');
+  const message='Hello '+g.member.name+',\\n\\nYour following installments for '+(g.group.name||g.group.id)+' Group are still pending: '+monthList+'.\\n\\nTotal pending amount: '+money(g.balance)+'.\\n\\nKindly make the pending payment at the earliest and share the payment receipt with us.\\n\\nThank you.\\nAditya Jewellers';
+  div.innerHTML='<b>'+esc(g.member.name)+'</b> • '+esc(g.member.memberId)+'<br>Mobile: '+esc(g.member.phone)+'<br>Group: '+esc(g.group.name||g.group.id)+' • Lucky No.: '+esc([...new Set(g.items.flatMap(r=>r.a.luckyNumbers||[]))].join(', ')||'—')+' • Shares: '+Number(g.items[0].a.shares||1)+' • Monthly: '+money(g.items[0].due)+'<br><b>Total Due: '+money(g.due)+' • Paid: '+money(g.paid)+'</b><br><b style="color:'+color+'">'+statusLabel+': '+money(g.balance)+'</b><div class="muted" style="margin-top:5px">'+esc(monthDetails)+'</div>'+(phone?'<br><a target="_blank" rel="noopener" href="https://wa.me/'+(phone.length===10?'91':'')+phone+'?text='+encodeURIComponent(message)+'" style="display:inline-block;margin-top:8px;padding:8px 12px;background:#25D366;color:#fff;border-radius:7px;text-decoration:none;font-weight:bold">WhatsApp Reminder</a>':'<br><span class="muted">Mobile number not available for WhatsApp reminder.</span>');
+  list.append(div);
+ });
  if(!visible.length){customerList.textContent='No matching pending or overdue members found.';list.textContent='No matching unpaid installments.';}
 }
 ['duesSearch','duesGroupFilter','duesStatusFilter'].forEach(id=>$(id)?.addEventListener(id==='duesSearch'?'input':'change',renderDuesFiltered));
