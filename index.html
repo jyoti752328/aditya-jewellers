@@ -15,7 +15,7 @@
  .otp-feedback{margin:10px 0;padding:12px 14px;border:1px solid #e2c98f;border-left:4px solid #c69b49;border-radius:10px;background:#fff8e9;color:#5b3b1d;font-size:14px;line-height:1.5;min-height:44px}.otp-feedback.otp-success{background:#edf9f0;border-color:#a8d9b4;border-left-color:#229447;color:#176b32}.otp-feedback.otp-error{background:#fff0f0;border-color:#efb5b5;border-left-color:#c62828;color:#982020}.otp-feedback.otp-wait{background:#fff8e9;border-left-color:#c69b49;color:#65451f}button:disabled{opacity:.65;cursor:wait}</style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#35101b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Aditya Jewellers"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="icons/aditya-launcher-192.jpg"></head><body>
 <header><h1>ADITYA JEWELLERS</h1><p>TRUST • TRADITION • ELEGANCE</p></header><section class="hero"><h2 style="color:#f8e5b5">Member Account Portal</h2><p>Mobile Number &amp; Password Login</p></section>
 <main class="wrap">
-<section class="card"><h2>New Customer Registration</h2><p class="muted">Register with your mobile number and create your own password. OTP verification is required for new registrations. Future logins use your mobile number and password. If you are new, your account will be created immediately and will become active after Admin assigns your Group and Lucky Number. Existing customer records will be linked by your mobile number.</p>
+<section class="card"><h2>New Customer Registration</h2><p class="muted">Register with your mobile number and create your own password. OTP verification is required for new registrations. Future logins use your mobile number and password. Your account becomes active immediately after OTP verification. Group and Lucky Number can be assigned later by Admin. Existing customer records will be linked by your mobile number.</p>
 <input id="regName" placeholder="Full name" autocomplete="name"><input id="regPhone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel"><div id="recaptcha-container"></div><button type="button" id="sendOtp">Send OTP</button><input id="regOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" autocomplete="one-time-code"><button type="button" id="verifyOtp">Verify OTP</button><div class="otp-feedback" id="otpStatus" role="status" aria-live="polite">Step 1: Tick “I’m not a robot” below. After verification, tap “Send OTP”.</div><input id="regPassword" type="password" placeholder="Create password (minimum 6 characters)" autocomplete="new-password" disabled><input id="regConfirm" type="password" placeholder="Confirm password" autocomplete="new-password" disabled><button id="register" disabled>Create Account</button><p class="status" id="regMsg"></p></section>
 <section class="card"><h2>Member Login</h2><input id="loginId" inputmode="numeric" maxlength="10" placeholder="10-digit registered mobile number" autocomplete="username"><input id="loginPass" type="password" placeholder="Password" autocomplete="current-password"><button id="login">Login</button><p class="status" id="msg"></p></section><section class="card" id="support"><h2>Contact Us / Customer Support</h2><p class="muted">Need help with registration, login, payments or your membership? Contact Aditya Jewellers customer support.</p><p class="status">Call or WhatsApp us at <strong>9311299193</strong>.</p><p><a href="tel:+919311299193" style="display:inline-block;background:#c69b49;color:#35101b;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold;margin:5px">Call Customer Support</a><a href="https://wa.me/919311299193?text=Hello%20Aditya%20Jewellers%20Customer%20Support" target="_blank" rel="noopener" style="display:inline-block;background:#1f9d58;color:white;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold;margin:5px">WhatsApp Us</a></p></section></main>
 <div id="ajInstallModal" role="dialog" aria-modal="true" aria-labelledby="ajInstallTitle">
@@ -63,7 +63,7 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
    await registeredUser.updatePassword(pw);
  }
  if(!existing.exists){
-   await userRef.set({name,phone,role:"member",status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   await userRef.set({name,phone,role:"member",status:"active",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    if(referralCode && referralCode!==registeredUser.uid){
      const codeDoc=await db.collection("referralCodes").doc(referralCode).get();
      if(codeDoc.exists && codeDoc.data().ownerUid===referralCode){
@@ -72,8 +72,10 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
        catch(referralError){console.warn("Referral could not be recorded. Admin can review after Firestore rules are published.",referralError);}
      }
    }
+ }else if(existing.data().status==="pending"){
+   await userRef.update({status:"active"});
  }
- $("regMsg").textContent=existing.exists?"Registration successful! Your existing member records are being opened.":"Registration successful! Your account is created. Admin will assign your Group, Member ID, Shares and Lucky Numbers.";
+ $("regMsg").textContent=existing.exists?"Registration successful! Your existing member records are being opened.":"Registration successful! Your account is active. You can use Investment Gold Plan now; Group details will appear if Admin assigns a Group.";
  await registeredUser.reload();
  location.href="member.html";
  }catch(e){$("regMsg").textContent="Registration failed: "+(e.code?e.code+" — ":"")+e.message;if(verifiedPhoneUser&&verifiedPhoneUser.email){$("regMsg").textContent+=" Your verified account may already be linked; do not repeat registration. Contact Admin for help.";}}finally{b.disabled=false;}};
