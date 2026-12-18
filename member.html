@@ -610,7 +610,7 @@ function printReceipt(p,m){
   ['Member',m.name],['Member ID',m.memberId||'—'],['Mobile',m.phone],
   ['Group',p.groupName||p.groupId||'Not recorded'],['Amount',money(p.amount)],
   ['Installment Month',p.paymentMonth||'—'],['Date',p.paymentDate],
-  ['Receipt',p.receiptNo],['Transaction',p.transactionId||'—']
+  ['Payment Status','PAID'],['Receipt',p.receiptNo],['Transaction',p.transactionId||'—']
  ];
  w.document.write('<html><body style="font-family:Arial;padding:25px"><h2>ADITYA JEWELLERS</h2><h3>PAYMENT RECEIPT</h3>'+
   rows.map(x=>'<p><b>'+esc(x[0])+':</b> '+esc(x[1]||'—')+'</p>').join('')+
