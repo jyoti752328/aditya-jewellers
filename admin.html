@@ -98,9 +98,16 @@ async function loadGroups(){
   groups.forEach(g=>{
    const d=document.createElement('div');d.className='row';
    const info=document.createElement('span');info.textContent=(g.name||g.id)+' • Capacity: '+(g.capacity||'—');
-   const del=document.createElement('button');del.type='button';del.textContent='Delete Group';del.style.cssText='float:right;background:#9b2c2c;color:#fff;padding:7px 12px;margin:0 0 0 8px;width:auto';
-   del.onclick=()=>deleteEmptyGroup(g.id,del);
-   d.append(info,del);$('groups').append(d);
+   const edit=document.createElement('button');edit.type='button';edit.textContent='Edit Group';edit.style.cssText='float:right;padding:7px 12px;margin:0 0 0 8px;width:auto';
+   edit.onclick=()=>editGroup(g.id,edit);
+   d.append(edit);
+   const isA1=String(g.name||'').trim().toLowerCase()==='group a1'||String(g.name||'').trim().toLowerCase()==='a1';
+   if(isA1){
+    const del=document.createElement('button');del.type='button';del.textContent='Delete A1';del.style.cssText='float:right;background:#9b2c2c;color:#fff;padding:7px 12px;margin:0 0 0 8px;width:auto';
+    del.onclick=()=>deleteEmptyGroup(g.id,del);
+    d.append(del);
+   }
+   d.append(info);$('groups').append(d);
   });
   if($('scheduleGroup').value)await loadGroupSchedule();
   else msg('schemeMsg',groups.length?'Select a Group to configure its schedule.':'No Groups found in the Groups collection.');
@@ -117,8 +124,37 @@ async function loadGroups(){
   return [];
  }
 }
+async function editGroup(gid,button){
+ const group=groups.find(g=>g.id===gid);if(!group)return;
+ const proposedName=prompt('Edit Group name:',group.name||group.id);
+ if(proposedName===null)return;
+ const name=proposedName.trim();
+ if(!name) {alert('Group name cannot be empty.');return;}
+ const proposedCapacity=prompt('Edit maximum shares capacity:',String(group.capacity||''));
+ if(proposedCapacity===null)return;
+ const capacity=Number(proposedCapacity);
+ if(!Number.isInteger(capacity)||capacity<1){alert('Enter a valid capacity of at least 1.');return;}
+ button.disabled=true;button.textContent='Saving…';
+ try{
+  const duplicate=await db.collection('groups').where('name','==',name).limit(2).get();
+  if(duplicate.docs.some(d=>d.id!==gid))throw Error('Another Group already uses this name.');
+  const membershipSnap=await db.collectionGroup('memberships').get();
+  const linked=membershipSnap.docs.filter(d=>d.id===gid||String(d.data().groupId||'')===gid);
+  const used=linked.reduce((n,d)=>n+(d.data().status==='inactive'?0:Number(d.data().shares||1)),0);
+  if(capacity<used)throw Error('Capacity cannot be lower than currently assigned shares ('+used+').');
+  await db.collection('groups').doc(gid).update({name,capacity,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:auth.currentUser.uid});
+  for(let i=0;i<linked.length;i+=400){
+   const batch=db.batch();
+   linked.slice(i,i+400).forEach(d=>batch.update(d.ref,{groupName:name}));
+   await batch.commit();
+  }
+  msg('gmsg','Group updated: '+name+' • Capacity: '+capacity+'. Existing payments and Day Book entries were not changed.');
+  await loadGroups();
+ }catch(e){msg('gmsg','Could not edit Group: '+e.message);button.disabled=false;button.textContent='Edit Group';}
+}
 async function deleteEmptyGroup(gid,button){
  const group=groups.find(g=>g.id===gid);if(!group)return;
+ if(!['a1','group a1'].includes(String(group.name||'').trim().toLowerCase())){msg('gmsg','Delete is enabled only for Group A1.');return;}
  if(!confirm('Delete Group "'+(group.name||gid)+'"?\n\nThis is allowed only when there are NO memberships, payments, Day Book entries, Lucky Draw records or coupons linked to it. Other groups and member profiles will not be changed.'))return;
  button.disabled=true;button.textContent='Checking…';
  try{
