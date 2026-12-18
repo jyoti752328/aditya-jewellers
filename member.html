@@ -265,22 +265,12 @@ auth.onAuthStateChanged(async u=>{
  if(!u){memberLoadFinished=true;clearTimeout(memberLoadWatch);$('status').textContent='Please login from homepage.';return;}
  try{
   const ref=db.collection('users').doc(u.uid),p=await Promise.race([ref.get(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Firebase did not respond while loading your profile. Please check internet and refresh.')),15000))]);
-  if(!p.exists||p.data().role!=='member'||p.data().status==='inactive')
-   throw Error('Active member profile not found.');
+  if(!p.exists||p.data().role!=='member'||!['active','pending'].includes(p.data().status))
+   throw Error('Member profile not found or inactive. Please contact Aditya Jewellers.');
   const m=p.data();
-  if(m.status==="pending"){
-   currentUser=u;memberLoadFinished=true;clearTimeout(memberLoadWatch);
-   $('name').textContent=m.name||'New Member';$('mid').textContent='Will be assigned by Admin';$('phone').textContent=m.phone||'—';
-   $('status').textContent='Registration successful. Your account is created.';
-   const main=document.querySelector('main.wrap');[...main.children].slice(1).forEach(el=>el.style.display='none');
-   const note=document.createElement('section');note.className='card';note.innerHTML='<h3>Group Assignment Pending</h3><p>Your registration is complete. Aditya Jewellers Admin will assign your Group, Member ID, Shares and Lucky Numbers. Your payment records and member services will appear after assignment.</p><p class="muted">You can log in using your mobile number and password.</p>';main.insertBefore(note,main.children[1]);
-   showWelcomePopup(m);
-   return;
-  }
-  if(m.status!=="active")throw Error('Your account is inactive. Please contact Aditya Jewellers.');
   currentUser=u;memberLoadFinished=true;clearTimeout(memberLoadWatch);
   $('name').textContent=m.name||'Member';
-  $('mid').textContent=m.memberId||'Assigned by Admin';
+  $('mid').textContent=m.memberId||'Not assigned yet';
   $('phone').textContent=m.phone||'—';
   const ms=await ref.collection('memberships').get();
   memberships=ms.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.status!=='inactive');
@@ -292,8 +282,10 @@ auth.onAuthStateChanged(async u=>{
   $('shares').textContent=shares;$('monthly').textContent=money(monthly);
   $('status').textContent=memberships.length?
    'Your account and '+memberships.length+' Group membership(s) loaded.':
-   'No Group assigned yet. Please contact Admin.';
+   'Your account is active. No Group is linked yet; you can explore and buy the Investment Gold Plan.';
   renderGroups();
+  const kittyPayBanner=document.querySelector('.pay-now-banner:not(.investment-plan-banner)');
+  if(kittyPayBanner)kittyPayBanner.style.display=memberships.length?'flex':'none';
   await loadMyReferrals(u,m);
   showWelcomePopup(m);
   await Promise.all([
@@ -325,7 +317,7 @@ function memberExemptedShares(a,month){const nums=new Set((a.luckyNumbers||[]).m
 function memberMonthlyDue(a,month){return Math.max(0,Number(a.shares||1)-memberExemptedShares(a,month))*3000;}
 function renderGroups(){
  const root=$('groups');root.innerHTML='';
- if(!memberships.length){root.textContent='Your Group assignment is pending with Admin.';return;}
+ if(!memberships.length){root.textContent='No Group is linked to this account yet. Your account is active; you can use the Investment Gold Plan.';return;}
  memberships.forEach(m=>{
   const div=document.createElement('div');div.className='group';
   const nums=(m.luckyNumbers||[]).map(n=>'<span class="pill">Lucky No. '+esc(n)+'</span>').join('');
@@ -343,7 +335,7 @@ function renderGroups(){
 async function loadSchemeCalendar(){
  const root=$('schemeCalendar');
  try{
-  if(!memberships.length){root.textContent='Your Group schedules will appear after Admin assigns a Group.';return;}
+  if(!memberships.length){root.textContent='Group schedules will appear here if a Group is assigned to your account.';return;}
   let html='';
   for(const m of memberships){
    const s=await db.collection('groups').doc(m.groupId).get();
