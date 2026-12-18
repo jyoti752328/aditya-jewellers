@@ -484,7 +484,27 @@ async function loadPublishedDrawResults(){
 }
 $('refreshDrawResults').onclick=loadPublishedDrawResults;
 function nextMonthKey(ym){const [y,m]=String(ym||'').split('-').map(Number);if(!y||!m||m<1||m>12)throw Error('Invalid draw month.');const d=new Date(y,m,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
-async function locateLuckyMembership(gid,lucky){const snap=await db.collectionGroup('memberships').where('groupId','==',gid).get(),matches=snap.docs.filter(d=>(d.data().luckyNumbers||[]).map(String).includes(String(lucky)));if(!matches.length)throw Error('Lucky number '+lucky+' not found in this Group.');if(matches.length>1)throw Error('Lucky number '+lucky+' is assigned to more than one member in this Group. Resolve duplicate assignments before publishing.');const membershipRef=matches[0].ref,ownerRef=membershipRef.parent.parent,ownerSnap=await ownerRef.get();if(!ownerSnap.exists)throw Error('Winning member profile not found.');const collection=ownerRef.path.split('/')[0],profile=ownerSnap.data(),membership=matches[0].data();return{uid:collection==='offlineMembers'?'offline:'+ownerRef.id:ownerRef.id,profile,membership,membershipRef,ownerRef,kind:collection==='offlineMembers'?'offline':'registered'};}
+async function locateLuckyMembership(gid,lucky){
+ const wanted=String(lucky).trim();
+ // Read all membership documents, then match both the stored Group ID and
+ // the membership document ID. Older records may have the Group only in the path.
+ const snap=await db.collectionGroup('memberships').get();
+ const matches=snap.docs.filter(d=>{
+  const a=d.data()||{};
+  const belongs=String(a.groupId||'')===String(gid)||String(d.id)===String(gid);
+  if(!belongs)return false;
+  let nums=Array.isArray(a.luckyNumbers)?a.luckyNumbers:[];
+  if(!nums.length&&a.luckyNumbers!=null)nums=String(a.luckyNumbers).split(',').map(x=>x.trim());
+  if(a.luckyNumber!=null)nums.push(a.luckyNumber);
+  return nums.map(x=>String(x).trim()).includes(wanted);
+ });
+ if(!matches.length)throw Error('Lucky number '+wanted+' not found in this Group. Check that it is saved in this Group membership.');
+ if(matches.length>1)throw Error('Lucky number '+wanted+' is assigned to more than one member in this Group. Resolve duplicate assignments before publishing.');
+ const membershipRef=matches[0].ref,ownerRef=membershipRef.parent.parent,ownerSnap=await ownerRef.get();
+ if(!ownerSnap.exists)throw Error('Winning member profile not found.');
+ const collection=ownerRef.path.split('/')[0],profile=ownerSnap.data(),membership=matches[0].data();
+ return{uid:collection==='offlineMembers'?'offline:'+ownerRef.id:ownerRef.id,profile,membership,membershipRef,ownerRef,kind:collection==='offlineMembers'?'offline':'registered'};
+}
 async function memberForLucky(gid,lucky){const info=await locateLuckyMembership(gid,lucky);return{uid:info.uid,...info.profile,membership:info.membership};}
 async function applyDrawShareExemption(drawRef,draw){const info=await locateLuckyMembership(draw.groupId,draw.luckyNumber),lucky=String(draw.luckyNumber),candidateMonth=nextMonthKey(draw.month),old=(info.membership.shareExemptions||{})[lucky],effectiveFromMonth=old?.effectiveFromMonth&&String(old.effectiveFromMonth)<=candidateMonth?old.effectiveFromMonth:candidateMonth;if(!old||old.effectiveFromMonth!==effectiveFromMonth)await info.membershipRef.update({['shareExemptions.'+lucky]:{drawMonth:old?.effectiveFromMonth===effectiveFromMonth?(old.drawMonth||draw.month):draw.month,effectiveFromMonth,luckyNumber:lucky,prize:draw.prize||'Gold worth ₹60,000'}});const winnerName=info.profile.name||info.profile.memberName||info.profile.fullName||'Member',memberId=info.membership.memberId||info.profile.memberId||'';await drawRef.set({winnerUid:info.uid,winnerName,memberId,shareExemptionApplied:true,shareExemptionFromMonth:effectiveFromMonth},{merge:true});return{...info,winnerName,memberId,effectiveFromMonth};}
 async function syncPublishedDrawExemptions(){const snap=await db.collection('drawwinners').get();let applied=0,skipped=0;for(const d of snap.docs){const x=d.data();if(!x.groupId||!x.month||!x.luckyNumber){skipped++;continue;}try{await applyDrawShareExemption(d.ref,x);applied++;}catch(e){console.warn('Could not apply published draw share exemption',d.id,e.message);skipped++;}}return{applied,skipped};}
