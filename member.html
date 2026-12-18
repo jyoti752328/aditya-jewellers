@@ -375,27 +375,47 @@ async function loadLuckyDrawDetails(){
   nums.append(box);
  });
  try{
+  const groupIds=[...new Set(memberships.map(m=>m.groupId).filter(Boolean))];
+  const groupNames=new Map();
+  memberships.forEach(m=>{if(m.groupId)groupNames.set(m.groupId,m.groupName||m.groupId);});
   let all=[];
-  for(const m of memberships){
-   const snap=await db.collection('drawwinners').where('groupId','==',m.groupId).get();
-   snap.forEach(doc=>all.push(doc.data()));
+  for(const id of groupIds){
+   const snap=await db.collection('drawwinners').where('groupId','==',id).get();
+   snap.forEach(doc=>all.push({...doc.data(),_groupId:id}));
   }
   all.sort((a,b)=>String(b.month||'').localeCompare(String(a.month||'')));
   results.innerHTML='';
   if(!all.length){results.textContent='No previous lucky draw has been published for your Groups yet.';return;}
-  all.forEach(x=>{
-   const box=document.createElement('div');box.className='item';
-   const date=x.publishedAt&&x.publishedAt.toDate?
-    x.publishedAt.toDate().toLocaleDateString('en-IN'):(x.drawDate||x.month||'Date not recorded');
-   box.innerHTML='<b>'+esc(x.groupName||x.groupId||'Group')+'</b>'+
-    '<div class="row"><span>Draw month</span><b>'+esc(x.month||'—')+'</b></div>'+
-    '<div class="row"><span>Draw date</span><b>'+esc(date)+'</b></div>'+
-    '<div class="row"><span>Winner</span><b>'+esc(x.winnerName||'—')+'</b></div>'+
-    '<div class="row"><span>Member ID</span><b>'+esc(x.memberId||'—')+'</b></div>'+
-    '<div class="row"><span>Winning Lucky Number</span><b>'+esc(x.luckyNumber||'—')+'</b></div>'+
-    '<div class="row"><span>Prize</span><b>'+esc(x.prize||'Gold worth ₹60,000')+'</b></div>';
-   results.append(box);
+  const select=document.createElement('select');
+  select.id='previousDrawGroupFilter';
+  select.style.cssText='width:100%;padding:12px;border:1px solid #dfd4c2;border-radius:10px;font-size:15px;background:#fff;margin:8px 0 12px';
+  groupIds.forEach(id=>{
+   const option=document.createElement('option');
+   option.value=id;option.textContent=groupNames.get(id)||id;
+   select.append(option);
   });
+  const list=document.createElement('div');
+  results.append(select,list);
+  function renderGroupResults(){
+   const selected=select.value;
+   const rows=all.filter(x=>x._groupId===selected);
+   list.innerHTML='';
+   if(!rows.length){list.textContent='No previous lucky draw results for this Group yet.';return;}
+   rows.forEach(x=>{
+    const box=document.createElement('div');box.className='item';
+    const date=x.publishedAt&&x.publishedAt.toDate?
+     x.publishedAt.toDate().toLocaleDateString('en-IN'):(x.drawDate||x.month||'Date not recorded');
+    box.innerHTML='<b>'+esc(x.groupName||groupNames.get(selected)||selected)+' • '+esc(x.month||'—')+'</b>'+
+     '<div class="row"><span>Draw date</span><b>'+esc(date)+'</b></div>'+
+     '<div class="row"><span>Winner</span><b>'+esc(x.winnerName||'—')+'</b></div>'+
+     '<div class="row"><span>Member ID</span><b>'+esc(x.memberId||'—')+'</b></div>'+
+     '<div class="row"><span>Winning Lucky Number</span><b>'+esc(x.luckyNumber||'—')+'</b></div>'+
+     '<div class="row"><span>Prize</span><b>'+esc(x.prize||'Gold worth ₹60,000')+'</b></div>';
+    list.append(box);
+   });
+  }
+  select.addEventListener('change',renderGroupResults);
+  renderGroupResults();
  }catch(e){results.textContent='Previous draw results could not load: '+e.message;}
 }
 
