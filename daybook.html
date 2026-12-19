@@ -245,7 +245,7 @@ function expenseActionsHtml(v){
 }
 function partyActionsHtml(v){
  const types=['Lent','Loan Repaid','Other Received','Jewellery Purchase','Jewellery Sale','Advance Received','Other Payment'];
- if(!types.includes(v.entryType||v.category)||!v.id)return '';
+ if(!types.includes(v.entryType||v.category)||!v.id||!v.otherAccountPath)return '';
  return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="secondary" style="width:auto" onclick="editPartyEntry('+JSON.stringify(String(v.id))+','+JSON.stringify(String(v.otherAccountPath||''))+')">Edit</button><button type="button" class="secondary" style="width:auto;background:#fff0e9;color:#8b2b1d" onclick="deletePartyEntry('+JSON.stringify(String(v.id))+','+JSON.stringify(String(v.otherAccountPath||''))+')">Delete</button></div>';
 }
 async function editPartyEntry(dayId,partyPath){
