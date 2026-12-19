@@ -548,7 +548,7 @@ async function loadPayments(u,m){
     const label=isPaid?'Confirmed Payment':state==='pending'?'Pending Admin Approval':'Rejected';
     const cls=isPaid?'':' '+(state==='pending'?'pending':'rejected');
     const box=document.createElement('div');box.className='passbook-row';
-    box.innerHTML='<div class="passbook-row-head"><div><b>'+money(x.amount)+'</b><div class="muted">'+esc(x.paymentMonth||'Month not specified')+' • '+esc(x.paymentDate||'Date not recorded')+'</div></div><span class="passbook-status'+cls+'">'+label+'</span></div>'+
+    box.innerHTML='<div class="passbook-row-head"><div><b>'+money(x.amount)+'</b><div class="muted">'+esc((x.recordType==='payment'&&memberPaymentAllocationsOf(x).length?memberPaymentAllocationsOf(x).map(a=>monthName(a.month)).join(', '):x.paymentMonth)||'Month not specified')+' • '+esc(x.paymentDate||'Date not recorded')+'</div></div><span class="passbook-status'+cls+'">'+label+'</span></div>'+
      '<div class="row"><span>Group</span><b>'+esc(x.groupName||x.groupId||'—')+'</b></div>'+
      '<div class="row"><span>Receipt Number</span><b>'+esc(x.receiptNo||'Not generated yet')+'</b></div>'+
      '<div class="row"><span>Transaction / UTR</span><b>'+esc(x.transactionId||'—')+'</b></div>'+
