@@ -3,6 +3,88 @@ const {initializeApp}=require("firebase-admin/app");
 const {getAuth}=require("firebase-admin/auth");
 const {getFirestore,FieldValue}=require("firebase-admin/firestore");
 initializeApp();const db=getFirestore();const ADMIN_UID="XfGHOAvHmgaJiMgZcf989LoMQE22";
+
+exports.autoLinkOfflineMember=onCall({region:"asia-south1",maxInstances:10},async(request)=>{
+ if(!request.auth)throw new HttpsError("unauthenticated","Please verify your mobile number first.");
+ const uid=request.auth.uid,verified=request.auth.token.phone_number||"";
+ if(!/^\\+91[0-9]{10}$/.test(verified))throw new HttpsError("permission-denied","Verified Indian mobile number not found.");
+ const phone=verified.slice(3),userRef=db.collection("users").doc(uid),userSnap=await userRef.get();
+ if(!userSnap.exists||userSnap.data().role!=="member"||String(userSnap.data().phone||"")!==phone)throw new HttpsError("permission-denied","Registered member profile does not match the verified mobile.");
+ const userData=userSnap.data();
+ if(userData.linkedOfflineMemberId)return {status:"already_linked",memberId:userData.memberId||null};
+ if(userData.status!=="pending"||userData.memberId) return {status:"not_eligible"};
+ const existingUsers=await db.collection("users").where("phone","==",phone).limit(3).get();
+ if(existingUsers.size!==1||existingUsers.docs[0].id!==uid)throw new HttpsError("failed-precondition","More than one registered profile uses this mobile. Admin review required.");
+ const offlineSnap=await db.collection("offlineMembers").where("phone","==",phone).limit(3).get();
+ if(offlineSnap.empty)return {status:"no_offline_profile"};
+ if(offlineSnap.size!==1)return {status:"needs_admin_review",reason:"multiple_offline_profiles"};
+ const offlineDoc=offlineSnap.docs[0],m=offlineDoc.data(),offlineId=offlineDoc.id;
+ if(m.status==="linked"&&m.linkedUid&&m.linkedUid!==uid)throw new HttpsError("failed-precondition","This offline profile is already linked to another account.");
+ if(m.status==="linked"&&m.linkedUid===uid)return {status:"already_linked",memberId:m.memberId||null};
+ if(!m.memberId||typeof m.memberId!=="string")throw new HttpsError("failed-precondition","Offline profile has no Member ID. Admin review required.");
+ const [sameOfflineIds,sameUserIds]=await Promise.all([
+  db.collection("offlineMembers").where("memberId","==",m.memberId).get(),
+  db.collection("users").where("memberId","==",m.memberId).get()
+ ]);
+ if(sameOfflineIds.docs.some(d=>d.id!==offlineId)||sameUserIds.docs.some(d=>d.id!==uid))throw new HttpsError("failed-precondition","This Member ID is used by another profile. Admin review required.");
+ const priorMemberships=await userRef.collection("memberships").get();
+ if(!priorMemberships.empty)return {status:"not_eligible"};
+ const membershipSnap=await offlineDoc.ref.collection("memberships").get();
+ const oldMemberships=membershipSnap.docs.map(d=>({id:d.id,...d.data()}));
+ if(m.groupId&&!oldMemberships.some(x=>(x.groupId||x.id)===m.groupId)){
+  oldMemberships.push({id:m.groupId,groupId:m.groupId,groupName:m.groupName,memberId:m.memberId,shares:m.shares,luckyNumbers:m.luckyNumbers||[],monthlyAmount:m.monthlyAmount});
+ }
+ const groupIdMap={},groupNameMap={},resolved=[];
+ for(const x of oldMemberships){
+  const oldId=String(x.groupId||x.id||""),oldName=String(x.groupName||"").trim(),shares=Number(x.shares||1);
+  const lucky=Array.isArray(x.luckyNumbers)?x.luckyNumbers.map(String):[];
+  if(!oldId||!x.memberId||!Number.isInteger(shares)||shares<1||lucky.length!==shares)throw new HttpsError("failed-precondition","An Offline Group membership is incomplete. Admin review required.");
+  let targetId=oldId,groupSnap=await db.collection("groups").doc(oldId).get();
+  if(!groupSnap.exists){
+   if(!oldName)throw new HttpsError("failed-precondition","Old Group is missing and has no name for safe matching.");
+   const matches=await db.collection("groups").where("name","==",oldName).limit(2).get();
+   if(matches.size!==1)throw new HttpsError("failed-precondition",matches.empty?"Old Group "+oldName+" is missing. Admin review required.":"More than one current Group matches "+oldName+". Admin review required.");
+   groupSnap=matches.docs[0];targetId=groupSnap.id;
+  }
+  const currentName=String(groupSnap.data().name||targetId);
+  if(resolved.some(y=>y.groupId===targetId))throw new HttpsError("failed-precondition","Two Offline Group records resolve to the same current Group. Admin review required.");
+  groupIdMap[oldId]=targetId;groupNameMap[targetId]=currentName;
+  resolved.push({...x,groupId:targetId,groupName:currentName,shares,luckyNumbers:lucky});
+ }
+ const paymentSnap=await db.collection("offlinePayments").where("offlineMemberId","==",offlineId).get();
+ const paymentDocs=paymentSnap.docs;
+ for(const d of paymentDocs){
+  const p=d.data();
+  if(!p.groupId||!p.amount||!p.receiptNo||!p.paymentDate||!p.paymentMonth||!groupIdMap[p.groupId])throw new HttpsError("failed-precondition","An Offline payment is missing required details or its Group cannot be matched. Admin review required.");
+ }
+ for(let start=0;start<paymentDocs.length;start+=400){
+  const part=paymentDocs.slice(start,start+400),batch=db.batch();
+  for(const source of part){
+   const p=source.data(),dest=db.collection("payments").doc(source.id),old=await dest.get();
+   const mappedId=groupIdMap[p.groupId],mappedName=groupNameMap[mappedId];
+   if(old.exists){
+    const v=old.data();
+    if(v.offlinePaymentId!==source.id||v.memberUid!==uid||v.receiptNo!==p.receiptNo||v.groupId!==mappedId)throw new HttpsError("already-exists","Payment ID collision for receipt "+p.receiptNo+". Offline records remain unchanged; Admin review required.");
+   }else{
+    batch.set(dest,{memberUid:uid,memberName:m.name,phone,memberId:m.memberId,groupId:mappedId,groupName:mappedName,shares:p.shares,luckyNumbers:p.luckyNumbers||[],amount:p.amount,paymentDate:p.paymentDate,paymentMonth:p.paymentMonth,transactionId:p.transactionId||"",receiptNo:p.receiptNo,isTest:!!p.isTest,createdBy:p.createdBy||ADMIN_UID,createdAt:p.createdAt||FieldValue.serverTimestamp(),linkedFromOffline:true,offlinePaymentId:source.id});
+   }
+  }
+  await batch.commit();
+  for(const source of part){
+   const p=source.data(),v=(await db.collection("payments").doc(source.id).get()).data();
+   if(!v||v.offlinePaymentId!==source.id||v.memberUid!==uid||v.receiptNo!==p.receiptNo||v.groupId!==groupIdMap[p.groupId])throw new HttpsError("data-loss","Payment verification failed for receipt "+p.receiptNo+". Offline archive is retained; ask Admin to review.");
+  }
+ }
+ const batch=db.batch();
+ batch.set(userRef,{name:m.name,phone,memberId:m.memberId,role:"member",status:"active",linkedOfflineMemberId:offlineId,linkedAt:FieldValue.serverTimestamp(),offlineLinkPaymentCount:paymentDocs.length},{merge:true});
+ for(const x of resolved){
+  batch.set(userRef.collection("memberships").doc(x.groupId),{groupId:x.groupId,groupName:x.groupName,memberId:x.memberId,shares:x.shares,monthlyAmount:Number(x.monthlyAmount||x.shares*3000),luckyNumbers:x.luckyNumbers,status:"active",assignedAt:x.assignedAt||FieldValue.serverTimestamp(),assignedBy:x.assignedBy||ADMIN_UID,linkedFromOffline:true},{merge:true});
+ }
+ batch.update(offlineDoc.ref,{status:"linked",linkedUid:uid,linkedAt:FieldValue.serverTimestamp(),linkedPaymentCount:paymentDocs.length,linkCompleted:true});
+ await batch.commit();
+ return {status:"linked",memberId:m.memberId,paymentsCopied:paymentDocs.length,groupsLinked:resolved.length};
+});
+
 exports.activateInvitedMember=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
  if(!request.auth)throw new HttpsError("unauthenticated","Verify mobile OTP first.");
  const phone=request.auth.token.phone_number;
