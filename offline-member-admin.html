@@ -358,7 +358,13 @@ $('saveEdit').onclick = async () => {
   if(!sameShares||!sameLucky)throw Error('Registered account already has a different assignment in '+(existing.groupName||existingDoc.id)+'. No changes made; Admin review is required.');
  }
  if(m.groupId&&!memberships.some(x=>x.groupId===m.groupId))memberships.push({groupId:m.groupId,groupName:m.groupName,memberId:m.memberId,shares:m.shares,luckyNumbers:m.luckyNumbers||[],monthlyAmount:m.monthlyAmount});
- for(const x of memberships){if(!x.groupId||!x.groupName||!x.memberId||!Number(x.shares)||!Array.isArray(x.luckyNumbers)||x.luckyNumbers.length!==Number(x.shares))throw Error('A Group membership is incomplete. Correct it before linking.');const g=await db.collection('groups').doc(x.groupId).get();if(!g.exists||String(g.data().name||x.groupId)!==x.groupName)throw Error('Group '+x.groupId+' is missing or its name changed. Verify before linking.');}
+ for(const x of memberships){
+  if(!x.groupId||!x.memberId||!Number(x.shares)||!Array.isArray(x.luckyNumbers)||x.luckyNumbers.length!==Number(x.shares))throw Error('A Group membership is incomplete. Correct it before linking.');
+  const g=await db.collection('groups').doc(x.groupId).get();
+  if(!g.exists)throw Error('Group ID '+x.groupId+' does not exist in the current Group list. No records were changed. Restore the original Group or ask Admin to map this member to the correct Group before linking.');
+  // A Group may have been renamed. Use its current database name; the stable Group ID remains authoritative.
+  x.groupName=String(g.data().name||x.groupId);
+ }
  if(!memberships.length&&(m.groupName||m.shares||((m.luckyNumbers||[]).length)))throw Error('Profile has partial Group details but no Group ID. Correct it before linking.');
  const paySnap=await db.collection('offlinePayments').where('offlineMemberId','==',od.id).get(),payDocs=paySnap.docs;
  // Payments are never deleted from offlinePayments. Copy each in verified chunks (max 400 writes).
