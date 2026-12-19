@@ -221,7 +221,7 @@ async function loadDailyRegister(){
   const [d,p,o,e,settingSnap]=await Promise.all([db.collection('dayBookEntries').get(),db.collection('payments').get(),db.collection('offlinePayments').get(),db.collection('dailyExpenses').get(),db.collection('schemeSettings').doc('dayBookCash').get()]);
   const canonical=d.docs.map(x=>({id:x.id,...x.data()})),seen=new Set(canonical.map(historyEntryKey));
   for(const snap of [p,o])for(const doc of snap.docs){const v=doc.data(),row={...v,entryType:'Group Installment',date:v.paymentDate||v.date||'',paymentPath:doc.ref.path};const key=historyEntryKey(row);if(!seen.has(key)){canonical.push(row);seen.add(key);}}
-  for(const doc of e.docs){const v=doc.data(),row={...v,entryType:'Expense',date:v.date||'',details:v.details||v.category||'Business Expense'};const sig=[row.date,row.amount,row.details].join('|');const mirrored=canonical.some(x=>(x.entryType||x.category)==='Expense'&&[x.date,x.amount,x.details].join('|')===sig);if(!mirrored)canonical.push(row);}
+  for(const doc of e.docs){const v=doc.data(),row={...v,entryType:'Expense',date:v.date||'',details:v.details||v.category||'Business Expense',dailyExpensePath:doc.ref.path};const mirrored=canonical.find(x=>(x.entryType||x.category)==='Expense'&&x.date===row.date&&Number(x.amount)===Number(row.amount)&&String(x.paymentMode||'').toLowerCase()===String(row.paymentMode||'').toLowerCase()&&String(x.details||'').startsWith(String(row.category||'')+' — '));if(mirrored){mirrored.dailyExpensePath=doc.ref.path;}else canonical.push(row);}
   const rows=canonical.filter(v=>!v.isTest&&String(v.date||v.paymentDate||'').slice(0,10)<=date).sort((a,b)=>String(a.date||a.paymentDate||'').localeCompare(String(b.date||b.paymentDate||'')));
   const setting=settingSnap.exists?settingSnap.data():{};let opening=Number(setting.openingCash||0)+Number(setting.openingBank||0),cash=Number(setting.openingCash||0),bank=Number(setting.openingBank||0),credit=0,debit=0,dayRows=[];
   const incoming=v=>isIncomingEntry(v),outgoing=v=>isOutgoingEntry(v);
@@ -238,18 +238,42 @@ async function loadDailyRegister(){
 $('loadDailyRegister').onclick=loadDailyRegister;
 $('dailyRegisterDate').addEventListener('change',loadDailyRegister);
 function historyEntryKey(v){return String(v.receiptNo||v.receipt||v.paymentPath||[v.entryType||v.category||'',v.date||v.paymentDate||'',v.memberName||v.partyName||v.person||'',v.amount||'',v.details||''].join('|'));}
+function expenseActionsHtml(v){
+ if((v.entryType||v.category)!=='Expense'||!v.id)return '';
+ const dayId=String(v.id),expensePath=String(v.dailyExpensePath||'');
+ return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="secondary" style="width:auto" onclick="editExpenseEntry('+JSON.stringify(dayId)+','+JSON.stringify(expensePath)+')">Edit</button><button type="button" class="secondary" style="width:auto;background:#fff0e9;color:#8b2b1d" onclick="deleteExpenseEntry('+JSON.stringify(dayId)+','+JSON.stringify(expensePath)+')">Delete</button></div>';
+}
+async function editExpenseEntry(dayId,expensePath){
+ try{
+  const ref=db.collection('dayBookEntries').doc(dayId),snap=await ref.get();if(!snap.exists)throw Error('Expense record not found.');
+  const v=snap.data(),parts=String(v.details||'').split(' — '),category=prompt('Expense category:',parts.shift()||'Other');if(category===null)return;
+  const details=prompt('Paid to / details:',parts.join(' — '));if(details===null)return;
+  const amountText=prompt('Amount (₹):',String(v.amount||''));if(amountText===null)return;
+  const date=prompt('Date (YYYY-MM-DD):',String(v.date||''));if(date===null)return;
+  const mode=prompt('Payment mode (Cash or Bank):',v.paymentMode||'Bank');if(mode===null)return;
+  const amount=Number(amountText),cleanMode=String(mode).trim();if(!Number.isFinite(amount)||amount<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!['cash','bank'].includes(cleanMode.toLowerCase()))throw Error('Enter a valid amount, date and Cash/Bank mode.');
+  const batch=db.batch();batch.update(ref,{date,amount,paymentMode:cleanMode,details:category.trim()+' — '+details.trim(),category:category.trim(),updatedAt:sv(),updatedBy:auth.currentUser.uid});
+  if(expensePath){batch.update(db.doc(expensePath),{date,amount,paymentMode:cleanMode,category:category.trim(),details:details.trim(),updatedAt:sv(),updatedBy:auth.currentUser.uid});}
+  await batch.commit();await refreshAll();await loadDayBookHistory();await loadDailyRegister();alert('Expense updated. Cash/Bank balances refreshed.');
+ }catch(e){alert('Could not edit expense: '+e.message);}
+}
+async function deleteExpenseEntry(dayId,expensePath){
+ if(!confirm('Delete this expense from the Day Book and Cash/Bank records? This cannot be undone.'))return;
+ try{const batch=db.batch();batch.delete(db.collection('dayBookEntries').doc(dayId));if(expensePath)batch.delete(db.doc(expensePath));await batch.commit();await refreshAll();await loadDayBookHistory();await loadDailyRegister();alert('Expense deleted and balances refreshed.');}
+ catch(e){alert('Could not delete expense: '+e.message);}
+}
 function isIncomingEntry(v){const t=v.entryType||v.category||'';return v.direction==='in'||['Group Installment','Other Received','Loan Repaid','Loan Returned','Jewellery Sale','Advance Received'].includes(t)||!!v.paymentPath;}
 function isOutgoingEntry(v){const t=v.entryType||v.category||'';return v.direction==='out'||['Expense','Business Expense','Jewellery Purchase','Other Payment','Lent','Loan Given'].includes(t);}
 async function loadDayBookHistory(){try{
  const [d,p,o,e]=await Promise.all([db.collection('dayBookEntries').get(),db.collection('payments').get(),db.collection('offlinePayments').get(),db.collection('dailyExpenses').get()]);
  const canonical=d.docs.map(x=>({id:x.id,...x.data()}));const seen=new Set(canonical.map(historyEntryKey));
  for(const snap of [p,o])for(const doc of snap.docs){const v=doc.data(),row={...v,entryType:'Group Installment',date:v.paymentDate||v.date||'',paymentPath:doc.ref.path};const key=historyEntryKey(row);if(!seen.has(key)){canonical.push(row);seen.add(key);}}
- for(const doc of e.docs){const v=doc.data(),row={...v,entryType:'Expense',date:v.date||'',details:v.details||v.category||'Business Expense'};const sig=[row.date,row.amount,row.details].join('|');const mirrored=canonical.some(x=>(x.entryType||x.category)==='Expense'&&[x.date,x.amount,x.details].join('|')===sig);if(!mirrored)canonical.push(row);}
+ for(const doc of e.docs){const v=doc.data(),row={...v,entryType:'Expense',date:v.date||'',details:v.details||v.category||'Business Expense',dailyExpensePath:doc.ref.path};const mirrored=canonical.find(x=>(x.entryType||x.category)==='Expense'&&x.date===row.date&&Number(x.amount)===Number(row.amount)&&String(x.paymentMode||'').toLowerCase()===String(row.paymentMode||'').toLowerCase()&&String(x.details||'').startsWith(String(row.category||'')+' — '));if(mirrored){mirrored.dailyExpensePath=doc.ref.path;}else canonical.push(row);}
  const from=$('historyFrom').value,to=$('historyTo').value,q=$('historySearch').value.trim().toLowerCase();
  const rows=canonical.filter(v=>(!from||String(v.date||v.paymentDate||'')>=from)&&(!to||String(v.date||v.paymentDate||'')<=to)&&(!q||[v.memberName,v.partyName,v.person,v.details,v.receiptNo,v.receipt,v.groupName,v.memberNo,v.memberId].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(b.date||b.paymentDate||'').localeCompare(String(a.date||a.paymentDate||'')));
  const totalIn=rows.filter(isIncomingEntry).reduce((n,v)=>n+Number(v.amount||0),0),totalOut=rows.filter(isOutgoingEntry).reduce((n,v)=>n+Number(v.amount||0),0),tests=rows.filter(v=>v.isTest).length;
  $('historySummary').textContent=rows.length+' entries • Received '+money(totalIn)+' • Paid '+money(totalOut)+' • Net '+money(totalIn-totalOut)+(tests?' • Test entries: '+tests+' (excluded from genuine collection)':'');
- $('historyRows').innerHTML=rows.length?rows.map(v=>{const t=v.entryType||v.category||'Entry',date=v.date||v.paymentDate||'',who=v.memberName||v.partyName||v.person||v.details||'',test=v.isTest?' • TEST':'',ref=v.receiptNo||v.receipt||'';return '<div class="row"><b>'+esc(date)+' • '+esc(t)+test+'</b><br>'+esc(who)+' • '+money(v.amount)+'<br><span class="muted">'+esc(v.groupName||v.group||'')+' '+esc(ref)+'</span>'+receiptActionsHtml(v)+'</div>';}).join(''):'No matching entries found.';
+ $('historyRows').innerHTML=rows.length?rows.map(v=>{const t=v.entryType||v.category||'Entry',date=v.date||v.paymentDate||'',who=v.memberName||v.partyName||v.person||v.details||'',test=v.isTest?' • TEST':'',ref=v.receiptNo||v.receipt||'';return '<div class="row"><b>'+esc(date)+' • '+esc(t)+test+'</b><br>'+esc(who)+' • '+money(v.amount)+'<br><span class="muted">'+esc(v.groupName||v.group||'')+' '+esc(ref)+'</span>'+receiptActionsHtml(v)+expenseActionsHtml(v)+'</div>';}).join(''):'No matching entries found.';
  }catch(err){$('historyRows').textContent='Could not load history: '+err.message;}}
 
 async function loadPersonLedger(){try{
