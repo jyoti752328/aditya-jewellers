@@ -256,12 +256,13 @@ setupMemberPages();
 
 /* PAY NOW: open the secure Group payment page directly */
 $('payNowTop').addEventListener('click',()=>{
+ if(!auth.currentUser){location.href='index.html';return;}
  location.href='upi-member.html';
 });
 
 let memberLoadFinished=false;
 const memberLoadWatch=setTimeout(()=>{if(!memberLoadFinished&&$('name').textContent==='Loading account…')$('status').textContent='Still waiting for Firebase account data. Check internet connection, then refresh once. If this continues, send this message to Admin.';},12000);
-auth.onAuthStateChanged(async u=>{
+auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(()=>auth.onAuthStateChanged(async u=>{
  if(!u){memberLoadFinished=true;clearTimeout(memberLoadWatch);$('status').textContent='Please login from homepage.';return;}
  try{
   const ref=db.collection('users').doc(u.uid),p=await Promise.race([ref.get(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Firebase did not respond while loading your profile. Please check internet and refresh.')),15000))]);
@@ -298,7 +299,7 @@ auth.onAuthStateChanged(async u=>{
   $('status').textContent=e.message;
   $('groups').textContent='Unable to load groups.';
  }
-});
+})).catch(e=>{$('status').textContent='Login session could not be initialized: '+e.message;});
 
 let myReferralUrl='';
 function referralReward(n){return n>=5?2000+(n-5)*500:n===4?1500:n===3?1000:n===2?500:0;}
