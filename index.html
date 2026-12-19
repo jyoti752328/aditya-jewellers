@@ -32,11 +32,12 @@
  </div>
 </div>
 <footer><b>ADITYA JEWELLERS</b><p>GOLD • SILVER • DIAMOND</p><p><a href="#support" style="color:#f0d28a">Contact Us / Customer Support</a></p></footer>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script><script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script><script>
 'use strict';
 const cfg={apiKey:"AIzaSyDGAawp-Mfqkea4YStc0vYKdgWAzuP36xU",authDomain:"aditya-jewellers-3efd1.firebaseapp.com",projectId:"aditya-jewellers-3efd1",storageBucket:"aditya-jewellers-3efd1.firebasestorage.app",messagingSenderId:"298327427017",appId:"1:298327427017:web:c23a2ed05fd5e7e51c0a18"};
 if(!firebase.apps.length)firebase.initializeApp(cfg);
 const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);
+const functions=firebase.app().functions("asia-south1");
 const emailFor=x=>x.includes("@")?x.toLowerCase():x+"@adityajewellers.in";
 let confirmationResult=null,verifiedPhone="",verifiedPhoneUser=null,recaptchaVerifier=null;
 function setOtpStatus(message,type="wait"){const el=$("otpStatus");el.textContent=message;el.className="otp-feedback"+(type==="success"?" otp-success":type==="error"?" otp-error":" otp-wait");}function resetOtpVerification(){confirmationResult=null;verifiedPhone="";verifiedPhoneUser=null;$("regOtp").value="";$("regPassword").disabled=true;$("regConfirm").disabled=true;$("register").disabled=true;setOtpStatus("Step 1: Tick “I’m not a robot” below. After verification, tap “Send OTP”.","wait");}
@@ -73,7 +74,27 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
      }
    }
  }
- $("regMsg").textContent=existing.exists?"Registration successful! Your existing member records are being opened.":"Registration successful! Your details are saved. If an existing offline member record matches your mobile, Admin will connect that record and preserve its Member ID, Group, Lucky Number and payment history.";
+ let linkMessage="";
+ try{
+   const linkCall=functions.httpsCallable("autoLinkOfflineMember");
+   const linkResult=await linkCall({});
+   const linkData=linkResult.data||{};
+   if(linkData.status==="linked"||linkData.status==="already_linked"){
+     linkMessage=linkData.status==="linked"
+       ?" Existing offline membership linked successfully. Member ID: "+(linkData.memberId||"—")+". "+(linkData.paymentsCopied||0)+" payment record(s) copied and verified. "+(linkData.groupsLinked||0)+" Group(s) activated."
+       :" Your existing Member ID and linked membership are already connected.";
+   }else if(linkData.status==="no_offline_profile"){
+     linkMessage=" No old Offline Member record was found. Your registration is saved as Pending for Admin approval.";
+   }else if(linkData.status==="needs_admin_review"){
+     linkMessage=" More than one Offline Member record uses this mobile. No record was linked; Admin review is required.";
+   }else{
+     linkMessage=" Your registration is saved. Admin approval is required before membership activation.";
+   }
+ }catch(linkError){
+   console.error("Automatic offline linking pending:",linkError);
+   linkMessage=" Your registration is saved, but automatic linking could not finish yet. Do not register again; Admin can review your existing record.";
+ }
+ $("regMsg").textContent="Registration successful!"+linkMessage;
  await registeredUser.reload();
  location.href="member.html";
  }catch(e){$("regMsg").textContent="Registration failed: "+(e.code?e.code+" — ":"")+e.message;if(verifiedPhoneUser&&verifiedPhoneUser.email){$("regMsg").textContent+=" Your verified account may already be linked; do not repeat registration. Contact Admin for help.";}}finally{b.disabled=false;}};
