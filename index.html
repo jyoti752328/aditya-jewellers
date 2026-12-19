@@ -36,7 +36,7 @@
 'use strict';
 const cfg={apiKey:"AIzaSyDGAawp-Mfqkea4YStc0vYKdgWAzuP36xU",authDomain:"aditya-jewellers-3efd1.firebaseapp.com",projectId:"aditya-jewellers-3efd1",storageBucket:"aditya-jewellers-3efd1.firebasestorage.app",messagingSenderId:"298327427017",appId:"1:298327427017:web:c23a2ed05fd5e7e51c0a18"};
 if(!firebase.apps.length)firebase.initializeApp(cfg);
-const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);
+const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(e=>console.error('Auth persistence setup:',e));
 const functions=firebase.app().functions("asia-south1");
 const emailFor=x=>x.includes("@")?x.toLowerCase():x+"@adityajewellers.in";
 let confirmationResult=null,verifiedPhone="",verifiedPhoneUser=null,recaptchaVerifier=null;
