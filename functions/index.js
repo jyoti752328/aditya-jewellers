@@ -153,21 +153,45 @@ exports.adminDeleteMemberAccount=onCall({region:"asia-south1",maxInstances:5},as
  if(!userSnap.exists)throw new HttpsError("not-found","Member profile not found.");
  const member=userSnap.data();
  if(member.role!=="member")throw new HttpsError("permission-denied","Only member accounts can be deleted.");
- const [payments,dayBook,requests,invites,coupons,winners]=await Promise.all([
+ const linkedOfflineId=typeof member.linkedOfflineMemberId==="string"?member.linkedOfflineMemberId:null;
+ let offlineRef=null,offlineSnap=null,offlinePayments={docs:[],size:0},offlineDayBook={docs:[],size:0};
+ if(linkedOfflineId){
+  offlineRef=db.collection("offlineMembers").doc(linkedOfflineId);
+  offlineSnap=await offlineRef.get();
+  if(offlineSnap.exists&&offlineSnap.data().linkedUid&&offlineSnap.data().linkedUid!==uid)
+   throw new HttpsError("failed-precondition","The linked Offline profile belongs to another account. No records were deleted.");
+  [offlinePayments,offlineDayBook]=await Promise.all([
+   db.collection("offlinePayments").where("offlineMemberId","==",linkedOfflineId).get(),
+   db.collection("dayBookEntries").where("offlineMemberId","==",linkedOfflineId).get()
+  ]);
+ }
+ const [payments,dayBook,requests,invites,coupons,winners,investmentPlans,investmentRequests]=await Promise.all([
   db.collection("payments").where("memberUid","==",uid).get(),
   db.collection("dayBookEntries").where("memberUid","==",uid).get(),
   db.collection("paymentRequests").where("memberUid","==",uid).get(),
   db.collection("memberInvites").where("redeemedBy","==",uid).get(),
   db.collection("coupons").where("memberUid","==",uid).get(),
-  db.collection("drawwinners").where("winnerUid","==",uid).get()
+  db.collection("drawwinners").where("winnerUid","==",uid).get(),
+  db.collection("investmentPlans").where("ownerUid","==",uid).get(),
+  db.collection("investmentPaymentRequests").where("ownerUid","==",uid).get()
  ]);
- const batch=db.batch();
- for(const q of [payments,dayBook,requests,coupons,winners])q.docs.forEach(d=>batch.delete(d.ref));
- invites.docs.forEach(d=>batch.update(d.ref,{status:"cancelled",redeemedBy:FieldValue.delete(),redeemedAt:FieldValue.delete(),cancelledAt:FieldValue.serverTimestamp()}));
- await batch.commit();
+ const deleteDocs=[...payments.docs,...dayBook.docs,...requests.docs,...coupons.docs,...winners.docs,...offlinePayments.docs,...offlineDayBook.docs,...investmentPlans.docs,...investmentRequests.docs];
+ for(let i=0;i<deleteDocs.length;i+=400){
+  const batch=db.batch();
+  deleteDocs.slice(i,i+400).forEach(d=>batch.delete(d.ref));
+  await batch.commit();
+ }
+ if(invites.size){
+  for(let i=0;i<invites.docs.length;i+=400){
+   const batch=db.batch();
+   invites.docs.slice(i,i+400).forEach(d=>batch.update(d.ref,{status:"cancelled",redeemedBy:FieldValue.delete(),redeemedAt:FieldValue.delete(),cancelledAt:FieldValue.serverTimestamp()}));
+   await batch.commit();
+  }
+ }
+ if(offlineRef&&offlineSnap&&offlineSnap.exists)await db.recursiveDelete(offlineRef);
  await db.recursiveDelete(userRef);
  try{await getAuth().deleteUser(uid);}catch(e){if(e.code!=="auth/user-not-found")throw e;}
- return {success:true,deletedUid:uid,deletedPaymentRecords:payments.size,deletedDayBookEntries:dayBook.size,deletedRequests:requests.size,deletedCoupons:coupons.size,deletedDrawRecords:winners.size,recordsDeleted:true};
+ return {success:true,deletedUid:uid,deletedPaymentRecords:payments.size+offlinePayments.size,deletedDayBookEntries:dayBook.size+offlineDayBook.size,deletedRequests:requests.size+investmentRequests.size,deletedCoupons:coupons.size,deletedDrawRecords:winners.size,deletedInvestmentPlans:investmentPlans.size,deletedOfflineMemberId:linkedOfflineId,offlineArchiveDeleted:!!(offlineRef&&offlineSnap&&offlineSnap.exists),recordsDeleted:true};
 });
 
 exports.requestPasswordReset=onCall({region:"asia-south1",maxInstances:5},async(request)=>{
