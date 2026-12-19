@@ -208,17 +208,16 @@ $('saveOfflinePayment').onclick=async()=>{const b=$('saveOfflinePayment');b.disa
  const dayBookRef=db.collection('dayBookEntries').doc();const batch=db.batch();batch.set(ref,payment);batch.set(dayBookRef,{entryType:'Group Installment',date:paymentDate,groupId:membership.groupId,groupName:membership.groupName,offlineMemberId:od.id,memberNo:membership.memberId,memberName:m.name||'Member',phone, luckyNumbers:membership.luckyNumbers||[],luckyNumber:(membership.luckyNumbers||[]).join(', '),paymentMonth,monthAllocations:[{month:paymentMonth,amount}],amount,paymentMode:'Offline',reference:transactionId,receiptNo,paymentPath:ref.path,isTest,createdBy:auth.currentUser.uid,createdAt:serverTime()});await batch.commit();setMsg('payMsg','Payment and Day Book entry saved under '+membership.groupName+'. Receipt No: '+receiptNo,true);$('receiptPreview').innerHTML=receiptHtml(payment)+'<button type="button" id="printReceiptBtn">Print / Save Receipt as PDF</button><button type="button" id="shareReceiptWhatsAppBtn" style="background:#168447;color:white">Share Receipt on WhatsApp</button>';$('printReceiptBtn').onclick=()=>printReceipt(payment);$('shareReceiptWhatsAppBtn').onclick=()=>shareReceiptWhatsApp(payment);
  $('payAmount').value='';$('payMonth').value='';$('payTxn').value='';$('payTest').checked=false;
  }catch(e){setMsg('payMsg','Error: '+e.message);}finally{b.disabled=false;}};
-async function copyOfflinePaymentsToMain({offlineDocs,userDoc,member}){
+async function copyOfflinePaymentsToMain({offlineDocs,userDoc,member,groupIdMap={},groupNameMap={}}){
  const uid=userDoc.id,phone=member.phone;
  for(let start=0;start<offlineDocs.length;start+=400){
-  const slice=offlineDocs.slice(start,start+400),batch=db.batch(),toWrite=[];
-  for(const source of slice){const v=source.data(),destRef=db.collection('payments').doc(source.id),existing=await destRef.get();
-   if(existing.exists){const e=existing.data();if(e.offlinePaymentId!==source.id||e.memberUid!==uid||e.receiptNo!==v.receiptNo)throw Error('Payment ID collision detected for receipt '+(v.receiptNo||source.id)+'. No source records were deleted; stop and ask Admin to inspect.');}
-   else{const dest={memberUid:uid,memberName:member.name,phone,memberId:member.memberId,groupId:v.groupId,groupName:v.groupName,shares:v.shares,luckyNumbers:v.luckyNumbers||member.luckyNumbers||[],amount:v.amount,paymentDate:v.paymentDate,paymentMonth:v.paymentMonth,transactionId:v.transactionId,receiptNo:v.receiptNo,isTest:!!v.isTest,createdBy:v.createdBy||ADMIN_UID,createdAt:v.createdAt||serverTime(),linkedFromOffline:true,offlinePaymentId:source.id};batch.set(destRef,dest);toWrite.push({source,destRef,dest});}
+  const slice=offlineDocs.slice(start,start+400),batch=db.batch();
+  for(const source of slice){const v=source.data(),destRef=db.collection('payments').doc(source.id),existing=await destRef.get(),mappedGroupId=groupIdMap[v.groupId]||v.groupId,mappedGroupName=groupNameMap[mappedGroupId]||v.groupName;
+   if(existing.exists){const e=existing.data();if(e.offlinePaymentId!==source.id||e.memberUid!==uid||e.receiptNo!==v.receiptNo||e.groupId!==mappedGroupId)throw Error('Payment ID collision or Group mapping mismatch for receipt '+(v.receiptNo||source.id)+'. No source records were deleted; stop and ask Admin to inspect.');}
+   else batch.set(destRef,{memberUid:uid,memberName:member.name,phone,memberId:member.memberId,groupId:mappedGroupId,groupName:mappedGroupName,shares:v.shares,luckyNumbers:v.luckyNumbers||member.luckyNumbers||[],amount:v.amount,paymentDate:v.paymentDate,paymentMonth:v.paymentMonth,transactionId:v.transactionId,receiptNo:v.receiptNo,isTest:!!v.isTest,createdBy:v.createdBy||ADMIN_UID,createdAt:v.createdAt||serverTime(),linkedFromOffline:true,offlinePaymentId:source.id});
   }
-  if(toWrite.length)await batch.commit();
-  // Verify every target in this chunk before proceeding to account activation.
-  for(const source of slice){const target=await db.collection('payments').doc(source.id).get();const v=source.data(),t=target.data();if(!target.exists||t.offlinePaymentId!==source.id||t.memberUid!==uid||t.receiptNo!==v.receiptNo)throw Error('Verification failed for receipt '+(v.receiptNo||source.id)+'. Offline archive remains untouched. You can retry linking after checking.');}
+  await batch.commit();
+  for(const source of slice){const target=await db.collection('payments').doc(source.id).get(),v=source.data(),t=target.data(),mappedGroupId=groupIdMap[v.groupId]||v.groupId;if(!target.exists||t.offlinePaymentId!==source.id||t.memberUid!==uid||t.receiptNo!==v.receiptNo||t.groupId!==mappedGroupId)throw Error('Verification failed for receipt '+(v.receiptNo||source.id)+'. Offline archive remains untouched. You can retry linking after checking.');}
   setMsg('linkMsg','Copied and verified '+Math.min(start+slice.length,offlineDocs.length)+' of '+offlineDocs.length+' offline payment(s)…',true);
  }
 }
@@ -347,37 +346,45 @@ $('saveEdit').onclick = async () => {
  if(m.memberId){const [sameOffline,sameUsers]=await Promise.all([db.collection('offlineMembers').where('memberId','==',m.memberId).get(),db.collection('users').where('memberId','==',m.memberId).get()]);if(sameOffline.docs.some(d=>d.id!==od.id)||sameUsers.docs.some(d=>d.id!==ud.id))throw Error('Member ID is also used by another profile. Resolve duplicate Member IDs before linking.');}
  const membershipDocs=await od.ref.collection('memberships').get();
  const memberships=membershipDocs.docs.map(d=>({id:d.id,...d.data()}));
- // If an Admin already assigned the registered account, allow linking only when the same Group's shares and lucky numbers agree.
- // This prevents duplicate member records while protecting conflicting assignments.
- const registeredMemberships=await ud.ref.collection('memberships').get();
- for(const existingDoc of registeredMemberships.docs){
-  const existing=existingDoc.data()||{},offline=memberships.find(x=>String(x.groupId||x.id)===existingDoc.id);
-  if(!offline)continue;
-  const sameShares=Number(existing.shares||1)===Number(offline.shares||1);
-  const sameLucky=[...(existing.luckyNumbers||[])].map(String).sort().join(',')===[...(offline.luckyNumbers||[])].map(String).sort().join(',');
-  if(!sameShares||!sameLucky)throw Error('Registered account already has a different assignment in '+(existing.groupName||existingDoc.id)+'. No changes made; Admin review is required.');
- }
- if(m.groupId&&!memberships.some(x=>x.groupId===m.groupId))memberships.push({groupId:m.groupId,groupName:m.groupName,memberId:m.memberId,shares:m.shares,luckyNumbers:m.luckyNumbers||[],monthlyAmount:m.monthlyAmount});
+ if(m.groupId&&!memberships.some(x=>(x.groupId||x.id)===m.groupId))memberships.push({id:m.groupId,groupId:m.groupId,groupName:m.groupName,memberId:m.memberId,shares:m.shares,luckyNumbers:m.luckyNumbers||[],monthlyAmount:m.monthlyAmount});
+ const registeredMembershipsSnap=await ud.ref.collection('memberships').get();
+ const registeredMemberships=registeredMembershipsSnap.docs.map(d=>({id:d.id,...d.data()}));
+ const groupIdMap={},groupNameMap={},resolvedMemberships=[];
  for(const x of memberships){
-  if(!x.groupId||!x.memberId||!Number(x.shares)||!Array.isArray(x.luckyNumbers)||x.luckyNumbers.length!==Number(x.shares))throw Error('A Group membership is incomplete. Correct it before linking.');
-  const g=await db.collection('groups').doc(x.groupId).get();
-  if(!g.exists)throw Error('Group ID '+x.groupId+' does not exist in the current Group list. No records were changed. Restore the original Group or ask Admin to map this member to the correct Group before linking.');
-  // A Group may have been renamed. Use its current database name; the stable Group ID remains authoritative.
-  x.groupName=String(g.data().name||x.groupId);
+  const oldGroupId=String(x.groupId||x.id||''),oldGroupName=String(x.groupName||'').trim(),shares=Number(x.shares||1),lucky=(x.luckyNumbers||[]).map(String).sort();
+  if(!oldGroupId||!x.memberId||!Number.isInteger(shares)||shares<1||!Array.isArray(x.luckyNumbers)||lucky.length!==shares)throw Error('A Group membership is incomplete. Correct it before linking.');
+  let targetId=oldGroupId,targetMembership=registeredMemberships.find(r=>r.id===oldGroupId||String(r.groupId||'')===oldGroupId);
+  let groupSnap=await db.collection('groups').doc(targetId).get();
+  if(!groupSnap.exists){
+   const candidates=registeredMemberships.filter(r=>String(r.groupName||'').trim()===oldGroupName&&Number(r.shares||1)===shares&&[...(r.luckyNumbers||[])].map(String).sort().join(',')===lucky.join(','));
+   if(candidates.length===1){targetMembership=candidates[0];targetId=candidates[0].id;groupSnap=await db.collection('groups').doc(targetId).get();}
+   else if(candidates.length>1)throw Error('More than one registered Group assignment matches '+oldGroupName+'. Admin review required; no records changed.');
+   else{
+    const named=await db.collection('groups').where('name','==',oldGroupName).limit(2).get();
+    if(named.size===1){targetId=named.docs[0].id;groupSnap=named.docs[0];}
+    else throw Error('Old Group '+oldGroupName+' ('+oldGroupId+') is missing and no unique current Group match was found. No records changed.');
+   }
+  }
+  if(!groupSnap.exists)throw Error('The matched current Group '+targetId+' no longer exists. No records changed.');
+  const currentName=String(groupSnap.data().name||targetId);
+  if(targetMembership){const tm=targetMembership;if(Number(tm.shares||1)!==shares||[...(tm.luckyNumbers||[])].map(String).sort().join(',')!==lucky.join(','))throw Error('Registered account has a different shares/Lucky Number assignment in '+currentName+'. No records changed.');}
+  groupIdMap[oldGroupId]=targetId;groupNameMap[targetId]=currentName;
+  resolvedMemberships.push({...x,id:targetId,groupId:targetId,groupName:currentName,shares,luckyNumbers:lucky});
  }
- if(!memberships.length&&(m.groupName||m.shares||((m.luckyNumbers||[]).length)))throw Error('Profile has partial Group details but no Group ID. Correct it before linking.');
+ const uniqueResolved=new Map();for(const x of resolvedMemberships){if(uniqueResolved.has(x.groupId)){const a=uniqueResolved.get(x.groupId);if(Number(a.shares)!==Number(x.shares)||a.luckyNumbers.join(',')!==x.luckyNumbers.join(','))throw Error('Two old Group records map to the same current Group with conflicting details. Admin review required.');}else uniqueResolved.set(x.groupId,x);}
+ const finalMemberships=[...uniqueResolved.values()];
+ if(!finalMemberships.length&&(m.groupName||m.shares||((m.luckyNumbers||[]).length)))throw Error('Profile has partial Group details but no Group ID. Correct it before linking.');
  const paySnap=await db.collection('offlinePayments').where('offlineMemberId','==',od.id).get(),payDocs=paySnap.docs;
- // Payments are never deleted from offlinePayments. Copy each in verified chunks (max 400 writes).
- for(const d of payDocs){const p=d.data();if(!p.groupId||!p.amount||!p.receiptNo||!p.paymentDate||!p.paymentMonth)throw Error('Offline payment '+d.id+' is missing required fields. No source records were deleted.');if(!memberships.some(x=>x.groupId===p.groupId))throw Error('Payment '+p.receiptNo+' belongs to a Group not assigned to this profile. Ask Admin to inspect before linking.');}
- await copyOfflinePaymentsToMain({offlineDocs:payDocs,userDoc:ud,member:m});
+ for(const d of payDocs){const p=d.data();if(!p.groupId||!p.amount||!p.receiptNo||!p.paymentDate||!p.paymentMonth)throw Error('Offline payment '+d.id+' is missing required fields. No source records were deleted.');if(!groupIdMap[p.groupId]&&!finalMemberships.some(x=>x.groupId===p.groupId))throw Error('Payment '+p.receiptNo+' belongs to a Group that could not be safely mapped. No records changed.');}
+ await copyOfflinePaymentsToMain({offlineDocs:payDocs,userDoc:ud,member:m,groupIdMap,groupNameMap});
  // Only after all payment copies are verified do we activate/link the account.
  const batch=db.batch(),userRef=db.collection('users').doc(ud.id),offlineRef=db.collection('offlineMembers').doc(od.id);
  const userUpdate={name:m.name,phone,memberId:m.memberId,role:'member',status:'active',linkedOfflineMemberId:od.id,linkedAt:serverTime(),offlineLinkPaymentCount:payDocs.length};
  batch.set(userRef,userUpdate,{merge:true});
- for(const x of memberships)batch.set(userRef.collection('memberships').doc(x.groupId),{groupId:x.groupId,groupName:x.groupName,memberId:x.memberId,shares:Number(x.shares),monthlyAmount:Number(x.monthlyAmount||Number(x.shares)*3000),luckyNumbers:x.luckyNumbers.map(String),status:'active',assignedAt:x.assignedAt||serverTime(),assignedBy:auth.currentUser.uid,linkedFromOffline:true},{merge:true});
+ for(const x of finalMemberships)batch.set(userRef.collection('memberships').doc(x.groupId),{groupId:x.groupId,groupName:x.groupName,memberId:x.memberId,shares:Number(x.shares),monthlyAmount:Number(x.monthlyAmount||Number(x.shares)*3000),luckyNumbers:x.luckyNumbers.map(String),status:'active',assignedAt:x.assignedAt||serverTime(),assignedBy:auth.currentUser.uid,linkedFromOffline:true},{merge:true});
  batch.update(offlineRef,{status:'linked',linkedUid:ud.id,linkedAt:serverTime(),linkedPaymentCount:payDocs.length,linkCompleted:true});
  await batch.commit();
- setMsg('linkMsg','SUCCESS: '+m.memberId+' linked to registered account. '+payDocs.length+' payment(s) copied and verified with original receipt numbers. Offline payment archive retained. '+(memberships.length?memberships.length+' Group membership(s) activated.':'Profile remains unassigned; no Group was added.'),true);
+ setMsg('linkMsg','SUCCESS: '+m.memberId+' linked to registered account. '+payDocs.length+' payment(s) copied and verified with original receipt numbers. Offline payment archive retained. '+(finalMemberships.length?finalMemberships.length+' Group membership(s) activated.':'Profile remains unassigned; no Group was added.'),true);
  }catch(e){setMsg('linkMsg','Link not completed: '+e.message+'\nOffline payment archive is retained. If payment copying was interrupted, retry with the same mobile after resolving any reported collision.');}finally{b.disabled=false;}};
 $('searchOffline').onclick=async()=>{try{const phone=$('searchPhone').value.trim();if(!/^\d{10}$/.test(phone))throw Error('Enter a valid 10-digit mobile number.');const q=await db.collection('offlineMembers').where('phone','==',phone).limit(5).get();const root=$('results');root.innerHTML='';if(q.empty){root.textContent='No offline profile found.';return;}q.docs.forEach(d=>{const x=d.data(),div=document.createElement('div');div.className='row';div.innerHTML='<b>'+esc(x.name)+'</b> • '+esc(x.memberId)+'<br>Mobile: '+esc(x.phone)+'<br>Group: '+esc(x.groupName||'Unassigned')+' • Shares: '+esc(x.shares||'—')+'<br>Status: '+esc(x.status)+'<br>Linked payments: '+esc(x.linkedPaymentCount??'Not linked');root.appendChild(div);});}catch(e){$('results').textContent='Search error: '+e.message;}};
 $('payDate').value=today();
