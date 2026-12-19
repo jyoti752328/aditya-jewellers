@@ -35,6 +35,7 @@
 <input id="editShares" type="number" min="1" placeholder="Shares"><input id="editMonthlyAmount" value="₹3,000 per share" readonly placeholder="Auto-calculated: shares × ₹3,000">
 <input id="editLucky" placeholder="Lucky numbers separated by commas">
 <button id="saveEdit" type="button">Update Existing Profile</button>
+<button id="deleteOfflineProfile" type="button" style="background:#9f2929;color:#fff">Permanently Delete This Offline Member &amp; All Records</button>
 </div>
 <p class="status" id="editMsg"></p>
 </section>
@@ -46,12 +47,13 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
 <script>
 'use strict';
 const cfg={apiKey:"AIzaSyDGAawp-Mfqkea4YStc0vYKdgWAzuP36xU",authDomain:"aditya-jewellers-3efd1.firebaseapp.com",projectId:"aditya-jewellers-3efd1",storageBucket:"aditya-jewellers-3efd1.firebasestorage.app",messagingSenderId:"298327427017",appId:"1:298327427017:web:c23a2ed05fd5e7e51c0a18"};
 if(typeof firebase==='undefined'){document.getElementById('loginMsg').textContent='Firebase SDK did not load. Check internet and reload.';throw new Error('Firebase SDK unavailable');}
 if(!firebase.apps.length)firebase.initializeApp(cfg);
-const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id),ADMIN_UID='XfGHOAvHmgaJiMgZcf989LoMQE22';
+const auth=firebase.auth(),db=firebase.firestore(),functions=firebase.app().functions("asia-south1"),$=id=>document.getElementById(id),ADMIN_UID='XfGHOAvHmgaJiMgZcf989LoMQE22';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());};
 const setMsg=(id,text,ok=false)=>{$(id).textContent=text;$(id).className='status '+(ok?'good':'bad');};
@@ -259,6 +261,21 @@ $('loadEdit').onclick = async () => {
   }
 };
 
+$('deleteOfflineProfile').onclick=async()=>{
+ const b=$('deleteOfflineProfile');
+ if(!editingOfflineId){setMsg('editMsg','First find the Offline Member by mobile number.');return;}
+ const label=$('editName').value.trim()+' • '+$('editMemberId').value.trim()+' • Lucky '+$('editLucky').value.trim();
+ if(!confirm('PERMANENT DELETE?\\n\\n'+label+'\\n\\nThis will permanently delete the Offline Member profile, Group membership, Offline payment history and related Day Book entries. This cannot be undone.'))return;
+ if(!confirm('Final confirmation: permanently delete ALL records for this Offline Member?'))return;
+ b.disabled=true;setMsg('editMsg','Permanently deleting Offline Member and related records…',true);
+ try{
+  const call=functions.httpsCallable('adminDeleteMemberAccount');
+  const result=await call({uid:'offline:'+editingOfflineId});
+  editingOfflineId=null;$('editForm').classList.add('hidden');
+  setMsg('editMsg','Deleted successfully. Offline profile, Lucky Number, payment archive and related Day Book entries removed. '+JSON.stringify(result.data),true);
+ }catch(e){setMsg('editMsg','Delete failed: '+(e.message||e));}
+ finally{b.disabled=false;}
+};
 $('saveEdit').onclick = async () => {
   const b = $('saveEdit');
   b.disabled = true;
