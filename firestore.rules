@@ -109,6 +109,6 @@ service cloud.firestore {
     match /dailyExpenses/{entryId} { allow read, create, update, delete: if isAdmin(); }
     match /offlineMembers/{offlineMemberId} { allow read, create, update, delete: if isAdmin(); }
     match /offlineMembers/{offlineMemberId}/memberships/{membershipId} { allow read, create, update, delete: if isAdmin(); }
-    match /offlinePayments/{paymentId} { allow read, create, update, delete: if isAdmin(); }
+    match /offlinePayments/{paymentId} { allow read: if isAdmin() || (signedIn() && resource.data.offlineMemberId is string && resource.data.offlineMemberId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.linkedOfflineMemberId); allow create, update, delete: if isAdmin(); }
   }
 }
