@@ -249,12 +249,12 @@ function historyEntryKey(v){return String(v.receiptNo||v.receipt||v.paymentPath|
 function expenseActionsHtml(v){
  if((v.entryType||v.category)!=='Expense'||!v.id)return '';
  const dayId=String(v.id),expensePath=String(v.dailyExpensePath||'');
- return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="secondary" style="width:auto" onclick="editExpenseEntry('+JSON.stringify(dayId)+','+JSON.stringify(expensePath)+')">Edit</button><button type="button" class="secondary" style="width:auto;background:#fff0e9;color:#8b2b1d" onclick="deleteExpenseEntry('+JSON.stringify(dayId)+','+JSON.stringify(expensePath)+')">Delete</button></div>';
+ return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="secondary" style="width:auto" data-history-edit="expense" data-entry-id="'+esc(dayId)+'" data-linked-path="'+esc(expensePath)+'">Edit</button><button type="button" class="secondary" style="width:auto;background:#fff0e9;color:#8b2b1d" data-history-delete="expense" data-entry-id="'+esc(dayId)+'" data-linked-path="'+esc(expensePath)+'">Delete</button></div>';
 }
 function partyActionsHtml(v){
  const types=['Lent','Loan Repaid','Other Received','Jewellery Purchase','Jewellery Sale','Advance Received','Other Payment'];
  if(!types.includes(v.entryType||v.category)||!v.id||!v.otherAccountPath)return '';
- return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="secondary" style="width:auto" onclick="editPartyEntry('+JSON.stringify(String(v.id))+','+JSON.stringify(String(v.otherAccountPath||''))+')">Edit</button><button type="button" class="secondary" style="width:auto;background:#fff0e9;color:#8b2b1d" onclick="deletePartyEntry('+JSON.stringify(String(v.id))+','+JSON.stringify(String(v.otherAccountPath||''))+')">Delete</button></div>';
+ return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="secondary" style="width:auto" data-history-edit="party" data-entry-id="'+esc(String(v.id))+'" data-linked-path="'+esc(String(v.otherAccountPath||''))+'">Edit</button><button type="button" class="secondary" style="width:auto;background:#fff0e9;color:#8b2b1d" data-history-delete="party" data-entry-id="'+esc(String(v.id))+'" data-linked-path="'+esc(String(v.otherAccountPath||''))+'">Delete</button></div>';
 }
 async function editPartyEntry(dayId,partyPath){
  try{
@@ -302,6 +302,13 @@ async function deleteExpenseEntry(dayId,expensePath){
 window.editExpenseEntry=editExpenseEntry;window.deleteExpenseEntry=deleteExpenseEntry;
 function isIncomingEntry(v){const t=v.entryType||v.category||'';return v.direction==='in'||['Group Installment','Other Received','Loan Repaid','Loan Returned','Jewellery Sale','Advance Received'].includes(t)||!!v.paymentPath;}
 function isOutgoingEntry(v){const t=v.entryType||v.category||'';return v.direction==='out'||['Expense','Business Expense','Jewellery Purchase','Other Payment','Lent','Loan Given'].includes(t);}
+$('historyRows').addEventListener('click',async e=>{
+ const edit=e.target.closest('[data-history-edit]'),del=e.target.closest('[data-history-delete]'),btn=edit||del;if(!btn)return;
+ const type=btn.dataset.historyEdit||btn.dataset.historyDelete,id=btn.dataset.entryId,path=btn.dataset.linkedPath||'';
+ if(!id){alert('Entry ID is missing. Please refresh history.');return;}
+ if(type==='expense'){if(edit)await editExpenseEntry(id,path);else await deleteExpenseEntry(id,path);}
+ else if(type==='party'){if(!path){alert('This older party entry is not safely linked to its Person Ledger record, so it cannot be edited/deleted here.');return;}if(edit)await editPartyEntry(id,path);else await deletePartyEntry(id,path);}
+});
 async function loadDayBookHistory(){try{
  const [d,p,o,e,pa]=await Promise.all([db.collection('dayBookEntries').get(),db.collection('payments').get(),db.collection('offlinePayments').get(),db.collection('dailyExpenses').get(),db.collection('otherAccounts').get()]);
  const canonical=d.docs.map(x=>({id:x.id,...x.data()}));const seen=new Set(canonical.map(historyEntryKey));
