@@ -314,6 +314,7 @@ async function loadMyReferrals(u,m){
  }catch(e){$('referralHistory').textContent='Referral details could not load. Please refresh or contact Admin.';}
 }
 function memberExemptedShares(a,month){const nums=new Set((a.luckyNumbers||[]).map(String));return Object.entries(a.shareExemptions||{}).filter(([n,x])=>nums.has(String(n))&&x&&x.effectiveFromMonth&&String(x.effectiveFromMonth)<=String(month)).length;}
+function memberPaymentAllocationsOf(p){if(Array.isArray(p.monthAllocations)&&p.monthAllocations.length)return p.monthAllocations;const start=String(p.paymentMonth||p.paymentDate||'').slice(0,7),unit=Number(p.monthlyAmount||0),amount=Number(p.amount||0);if(!/^\\d{4}-\\d{2}$/.test(start)||unit<=0||amount<=unit||Math.abs(amount/unit-Math.round(amount/unit))>0.001)return [];const count=Math.round(amount/unit),[y,mo]=start.split('-').map(Number);return Array.from({length:count},(_,i)=>{const d=new Date(y,mo-1+i,1);return {month:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),amount:unit};});}
 function memberMonthlyDue(a,month){return Math.max(0,Number(a.shares||1)-memberExemptedShares(a,month))*3000;}
 function renderGroups(){
  const root=$('groups');root.innerHTML='';
@@ -426,8 +427,8 @@ async function loadDuesSummary(u){
    let [year,month]=String(gd.schemeStartMonth).split('-').map(Number);
    for(let i=0;i<duration;i++){
     const key=year+'-'+String(month).padStart(2,'0');
-    const monthlyDue=memberMonthlyDue(m,key),monthPayments=payments.filter(p=>p.groupId===m.groupId&&(Array.isArray(p.monthAllocations)?p.monthAllocations.some(a=>a.month===key):String(p.paymentMonth||String(p.paymentDate||'').slice(0,7))===key));
-    const paid=monthPayments.reduce((sum,p)=>sum+(Array.isArray(p.monthAllocations)?p.monthAllocations.filter(a=>a.month===key).reduce((n,a)=>n+Number(a.amount||0),0):Number(p.amount||0)),0),balance=Math.max(0,monthlyDue-paid);
+    const monthlyDue=memberMonthlyDue(m,key),monthPayments=payments.filter(p=>p.groupId===m.groupId&&(memberPaymentAllocationsOf(p).length?memberPaymentAllocationsOf(p).some(a=>a.month===key):String(p.paymentMonth||String(p.paymentDate||'').slice(0,7))===key));
+    const paid=monthPayments.reduce((sum,p)=>{const allocations=memberPaymentAllocationsOf(p);return sum+(allocations.length?allocations.filter(a=>a.month===key).reduce((n,a)=>n+Number(a.amount||0),0):Number(p.amount||0));},0),balance=Math.max(0,monthlyDue-paid);
     let status=monthlyDue<=0?'exempt':'upcoming';
     if(status!=='exempt'&&balance===0)status='paid';else if(status!=='exempt'&&paid>0)status='partial';else if(status!=='exempt'&&key<todayKey)status='overdue';
     else if(status!=='exempt'&&key===todayKey){
