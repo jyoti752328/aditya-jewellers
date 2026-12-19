@@ -251,7 +251,7 @@ async function editExpenseEntry(dayId,expensePath){
   const amountText=prompt('Amount (₹):',String(v.amount||''));if(amountText===null)return;
   const date=prompt('Date (YYYY-MM-DD):',String(v.date||''));if(date===null)return;
   const mode=prompt('Payment mode (Cash or Bank):',v.paymentMode||'Bank');if(mode===null)return;
-  const amount=Number(amountText),cleanMode=String(mode).trim();if(!Number.isFinite(amount)||amount<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!['cash','bank'].includes(cleanMode.toLowerCase()))throw Error('Enter a valid amount, date and Cash/Bank mode.');
+  const amount=Number(amountText),cleanMode=String(mode).trim();if(!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!['cash','bank'].includes(cleanMode.toLowerCase()))throw Error('Enter a valid amount, date and Cash/Bank mode.');
   const batch=db.batch();batch.update(ref,{date,amount,paymentMode:cleanMode,details:category.trim()+' — '+details.trim(),category:category.trim(),updatedAt:sv(),updatedBy:auth.currentUser.uid});
   if(expensePath){batch.update(db.doc(expensePath),{date,amount,paymentMode:cleanMode,category:category.trim(),details:details.trim(),updatedAt:sv(),updatedBy:auth.currentUser.uid});}
   await batch.commit();await refreshAll();await loadDayBookHistory();await loadDailyRegister();alert('Expense updated. Cash/Bank balances refreshed.');
