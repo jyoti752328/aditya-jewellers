@@ -512,11 +512,20 @@ async function loadDuesSummary(u){
 async function loadPayments(u,m){
  const root=$('payments');
  try{
-  const [paidSnap,requestSnap]=await Promise.all([
+  const [paidSnap,requestSnap,legacySnap]=await Promise.all([
    db.collection('payments').where('memberUid','==',u.uid).get(),
-   db.collection('paymentRequests').where('memberUid','==',u.uid).get()
+   db.collection('paymentRequests').where('memberUid','==',u.uid).get(),
+   m.linkedOfflineMemberId
+    ?db.collection('offlinePayments').where('offlineMemberId','==',m.linkedOfflineMemberId).get()
+    :Promise.resolve({docs:[]})
   ]);
-  const paidRows=paidSnap.docs.map(d=>({id:d.id,...d.data(),recordType:'payment'}))
+  const currentRows=paidSnap.docs.map(d=>({id:d.id,...d.data(),recordType:'payment'}));
+  const copiedOfflineIds=new Set(currentRows.map(x=>x.offlinePaymentId).filter(Boolean));
+  const currentDocIds=new Set(currentRows.map(x=>x.id));
+  const legacyRows=legacySnap.docs
+   .filter(d=>!currentDocIds.has(d.id)&&!copiedOfflineIds.has(d.id))
+   .map(d=>({id:d.id,...d.data(),recordType:'payment',legacyOffline:true}));
+  const paidRows=[...currentRows,...legacyRows]
    .filter(x=>x.isTest!==true)
    .sort((a,b)=>String(b.paymentDate||'').localeCompare(String(a.paymentDate||'')));
   const requests=requestSnap.docs.map(d=>({id:d.id,...d.data(),recordType:'request'}))
