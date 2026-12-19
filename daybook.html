@@ -320,16 +320,21 @@ async function loadDayBookHistory(){try{
  }catch(err){$('historyRows').textContent='Could not load history: '+err.message;}}
 
 async function loadPersonLedger(){try{
- const q=$('ledgerSearch').value.trim().toLowerCase();if(q.length<2){$('ledgerRows').textContent='Enter at least 2 letters of a person / member name.';return;}
- const [d,p,o,pa]=await Promise.all([db.collection('dayBookEntries').get(),db.collection('payments').get(),db.collection('offlinePayments').get(),db.collection('otherAccounts').get()]);
- const matches=v=>[v.memberName,v.partyName,v.person,v.details].some(x=>String(x||'').toLowerCase().includes(q));
- const rows=d.docs.map(x=>({id:x.id,...x.data()})).filter(matches),seen=new Set(rows.map(historyEntryKey));
- for(const snap of [p,o])for(const doc of snap.docs){const v=doc.data();if(!matches(v))continue;const row={...v,entryType:'Group Installment',date:v.paymentDate||v.date||'',paymentPath:doc.ref.path};const key=historyEntryKey(row);if(!seen.has(key)){rows.push(row);seen.add(key);}else{const existing=rows.find(x=>historyEntryKey(x)===key);if(existing){existing.luckyNumbers=existing.luckyNumbers||v.luckyNumbers||[];existing.luckyNumber=existing.luckyNumber||v.luckyNumber||'';existing.memberNo=existing.memberNo||v.memberNo||v.memberId||'';}}}
- for(const doc of pa.docs){const v=doc.data();if(!matches(v))continue;const key=historyEntryKey(v);if(!seen.has(key)){rows.push(v);seen.add(key);}}
- rows.sort((a,b)=>String(a.date||a.paymentDate||'').localeCompare(String(b.date||b.paymentDate||'')));
- let received=0,paid=0;rows.forEach(v=>{if(v.isTest)return;if(isIncomingEntry(v))received+=Number(v.amount||0);else if(isOutgoingEntry(v))paid+=Number(v.amount||0);});
- const memberLcNo=(rows.find(v=>v.memberNo||v.memberId)?.memberNo||rows.find(v=>v.memberNo||v.memberId)?.memberId||'Not available');const memberGroup=rows.find(v=>v.groupName||v.group)?.groupName||rows.find(v=>v.groupName||v.group)?.group||'Not available';const memberLucky=(rows.find(v=>v.luckyNumber||v.luckyNumbers)?.luckyNumber||rows.find(v=>v.luckyNumber||v.luckyNumbers)?.luckyNumbers||[]);const luckyText=Array.isArray(memberLucky)?memberLucky.join(', '):(memberLucky||'Not available');$('ledgerRows').innerHTML=rows.length?'<p><b>Member LC No:</b> '+esc(memberLcNo)+'<br><b>Lucky No:</b> '+esc(luckyText)+'<br><b>Group:</b> '+esc(memberGroup)+'</p><p>Genuine Received: <b>'+money(received)+'</b> • Genuine Paid: <b>'+money(paid)+'</b> • Net Balance: <b>'+money(received-paid)+'</b></p>'+rows.map(v=>{const t=v.entryType||v.category||'Entry',date=v.date||v.paymentDate||'',test=v.isTest?' • TEST (not counted)':'',lc=v.memberNo||v.memberId||memberLcNo,ln=Array.isArray(v.luckyNumbers)?v.luckyNumbers.join(', '):(v.luckyNumber||luckyText);return '<div class="row">'+esc(date)+' • '+esc(t)+test+' • '+money(v.amount)+'<br><b>LC No:</b> '+esc(lc)+'<br><b>Lucky No:</b> '+esc(ln)+'<br>'+esc(v.details||v.receiptNo||v.receipt||v.groupName||'')+receiptActionsHtml(v)+'</div>';}).join(''):'No ledger entries found for this person.';
+ const q=$('ledgerSearch').value.trim().toLowerCase();if(q.length<2){$('ledgerRows').textContent='Enter at least 2 letters of a person / party name.';return;}
+ // Party ledger is separate from member installment history. Never pull Group Installment payments into this account.
+ const [d,pa]=await Promise.all([db.collection('dayBookEntries').get(),db.collection('otherAccounts').get()]);
+ const matches=v=>[v.partyName,v.person].some(x=>String(x||'').toLowerCase().includes(q));
+ const partyTypes=['DR','CR','Lent','Loan Repaid','Other Received','Jewellery Purchase','Jewellery Sale','Advance Received','Other Payment','Opening Balance','Loan Given','Loan Returned'];
+ const rows=[],seen=new Set();
+ for(const doc of pa.docs){const v={id:doc.id,...doc.data()};if(!matches(v))continue;rows.push(v);seen.add(historyEntryKey(v));}
+ for(const doc of d.docs){const v={id:doc.id,...doc.data()},t=v.entryType||v.category||'';if(!partyTypes.includes(t)||!matches(v))continue;const key=historyEntryKey(v);if(!seen.has(key)){rows.push(v);seen.add(key);}}
+ rows.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+ let netReceivable=0,drTotal=0,crTotal=0;
+ rows.forEach(v=>{const t=v.entryType||v.category||'',isOpening=v.isOpeningBalance||t==='Opening Balance';const isDr=isOpening?(v.balanceSide||'DR')==='DR':(v.direction==='out'||['Lent','Loan Given','Jewellery Purchase','Other Payment','DR'].includes(t));const amount=Number(v.amount||0);if(isDr){drTotal+=amount;netReceivable+=amount;}else{crTotal+=amount;netReceivable-=amount;}});
+ const balanceLabel=netReceivable>0?'Receivable (DR)':netReceivable<0?'Payable (CR)':'Settled';
+ $('ledgerRows').innerHTML=rows.length?'<p><b>Party:</b> '+esc(rows[0].partyName||rows[0].person||'')+'</p><p>Opening / Daily DR: <b>'+money(drTotal)+'</b> • CR: <b>'+money(crTotal)+'</b><br><b>Outstanding Balance: '+money(Math.abs(netReceivable))+' '+balanceLabel+'</b></p>'+rows.map(v=>{const t=v.entryType||v.category||'Entry',date=v.date||'Opening',isOpening=v.isOpeningBalance||t==='Opening Balance',isDr=isOpening?(v.balanceSide||'DR')==='DR':(v.direction==='out'||['Lent','Loan Given','Jewellery Purchase','Other Payment','DR'].includes(t));return '<div class="row">'+(isOpening?'Opening Balance':esc(date)+' • '+esc(t))+' • <b>'+money(v.amount)+'</b><br><b>'+(isDr?'DR — Receivable':'CR — Payable / Received')+'</b><br>'+esc(v.details||'')+partyActionsHtml(v)+'</div>';}).join(''):'No party account entries found. Member installments are shown separately in member payment records.';
  }catch(err){$('ledgerRows').textContent='Could not load person ledger: '+err.message;}}
+
 
 async function loadMemberRegister(){
  const q=$('memberRegisterSearch').value.trim().toLowerCase();
