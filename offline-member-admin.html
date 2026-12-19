@@ -342,10 +342,21 @@ $('saveEdit').onclick = async () => {
  const phone=$('linkPhone').value.trim();if(!/^\d{10}$/.test(phone))throw Error('Enter a valid 10-digit mobile number.');
  const od=await getUniqueOfflineMember(phone),m=od.data(),ud=await getUniqueUser(phone),u=ud.data();
  if(m.status==='linked'&&m.linkedUid&&m.linkedUid!==ud.id)throw Error('This offline profile is already linked to a different account. No changes made.');
- if(u.status!=='pending'&&u.linkedOfflineMemberId!==od.id)throw Error('Registered account is not Pending, or is already connected to another profile. No changes made.');
+ if(u.linkedOfflineMemberId&&u.linkedOfflineMemberId!==od.id)throw Error('Registered account is already connected to another offline profile. No changes made.');
+ if(!['pending','active'].includes(String(u.status||'pending'))&&u.linkedOfflineMemberId!==od.id)throw Error('Registered account is not eligible for linking. No changes made.');
  if(m.memberId){const [sameOffline,sameUsers]=await Promise.all([db.collection('offlineMembers').where('memberId','==',m.memberId).get(),db.collection('users').where('memberId','==',m.memberId).get()]);if(sameOffline.docs.some(d=>d.id!==od.id)||sameUsers.docs.some(d=>d.id!==ud.id))throw Error('Member ID is also used by another profile. Resolve duplicate Member IDs before linking.');}
  const membershipDocs=await od.ref.collection('memberships').get();
  const memberships=membershipDocs.docs.map(d=>({id:d.id,...d.data()}));
+ // If an Admin already assigned the registered account, allow linking only when the same Group's shares and lucky numbers agree.
+ // This prevents duplicate member records while protecting conflicting assignments.
+ const registeredMemberships=await ud.ref.collection('memberships').get();
+ for(const existingDoc of registeredMemberships.docs){
+  const existing=existingDoc.data()||{},offline=memberships.find(x=>String(x.groupId||x.id)===existingDoc.id);
+  if(!offline)continue;
+  const sameShares=Number(existing.shares||1)===Number(offline.shares||1);
+  const sameLucky=[...(existing.luckyNumbers||[])].map(String).sort().join(',')===[...(offline.luckyNumbers||[])].map(String).sort().join(',');
+  if(!sameShares||!sameLucky)throw Error('Registered account already has a different assignment in '+(existing.groupName||existingDoc.id)+'. No changes made; Admin review is required.');
+ }
  if(m.groupId&&!memberships.some(x=>x.groupId===m.groupId))memberships.push({groupId:m.groupId,groupName:m.groupName,memberId:m.memberId,shares:m.shares,luckyNumbers:m.luckyNumbers||[],monthlyAmount:m.monthlyAmount});
  for(const x of memberships){if(!x.groupId||!x.groupName||!x.memberId||!Number(x.shares)||!Array.isArray(x.luckyNumbers)||x.luckyNumbers.length!==Number(x.shares))throw Error('A Group membership is incomplete. Correct it before linking.');const g=await db.collection('groups').doc(x.groupId).get();if(!g.exists||String(g.data().name||x.groupId)!==x.groupName)throw Error('Group '+x.groupId+' is missing or its name changed. Verify before linking.');}
  if(!memberships.length&&(m.groupName||m.shares||((m.luckyNumbers||[]).length)))throw Error('Profile has partial Group details but no Group ID. Correct it before linking.');
