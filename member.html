@@ -420,7 +420,7 @@ async function loadDuesSummary(u){
   const [snap,legacySnap]=await Promise.all([
    db.collection('payments').where('memberUid','==',u.uid).get(),
    currentUser&&currentUser.uid===u.uid&&window.memberProfileLinkedOfflineId
-    ?db.collection('offlinePayments').where('offlineMemberId','==',window.memberProfileLinkedOfflineId).get()
+    ?db.collection('offlinePayments').where('offlineMemberId','==',window.memberProfileLinkedOfflineId).get().catch(e=>{console.warn('Offline payment archive unavailable for dues:',e);return {docs:[]};})
     :Promise.resolve({docs:[]})
   ]);
   const currentPayments=snap.docs.map(d=>({id:d.id,...d.data()}));
@@ -526,7 +526,7 @@ async function loadPayments(u,m){
    db.collection('payments').where('memberUid','==',u.uid).get(),
    db.collection('paymentRequests').where('memberUid','==',u.uid).get(),
    m.linkedOfflineMemberId
-    ?db.collection('offlinePayments').where('offlineMemberId','==',m.linkedOfflineMemberId).get()
+    ?db.collection('offlinePayments').where('offlineMemberId','==',m.linkedOfflineMemberId).get().catch(e=>{console.warn('Offline payment archive unavailable:',e);return {docs:[]};})
     :Promise.resolve({docs:[]})
   ]);
   const currentRows=paidSnap.docs.map(d=>({id:d.id,...d.data(),recordType:'payment'}));
