@@ -164,16 +164,18 @@ $('saveParty').onclick=async()=>{const b=$('saveParty');b.disabled=true;try{cons
 $('saveExpense').onclick=async()=>{const b=$('saveExpense');b.disabled=true;try{const date=$('expenseDate').value,amount=Number($('expenseAmount').value),details=$('expenseDetails').value.trim();if(!date||!Number.isFinite(amount)||amount<=0)throw Error('Enter date and valid amount.');await db.collection('dailyExpenses').add({date,category:$('expenseCategory').value,amount,details,paymentMode:$('expenseMode').value,createdBy:auth.currentUser.uid,createdAt:sv()});await db.collection('dayBookEntries').add({entryType:'Expense',date,amount,details: $('expenseCategory').value+' — '+details,paymentMode:$('expenseMode').value,createdBy:auth.currentUser.uid,createdAt:sv()});status('expenseMsg','Expense saved.',true);$('expenseAmount').value='';$('expenseDetails').value='';await refreshAll();}catch(e){status('expenseMsg','Could not save: '+e.message);}finally{b.disabled=false;}};
 async function refreshCashInHand(){
  try{
-  const [settings,entries]=await Promise.all([db.collection('schemeSettings').doc('dayBookCash').get(),db.collection('dayBookEntries').get()]);
+  const [settings,d,p,o,e]=await Promise.all([db.collection('schemeSettings').doc('dayBookCash').get(),db.collection('dayBookEntries').get(),db.collection('payments').get(),db.collection('offlinePayments').get(),db.collection('dailyExpenses').get()]);
   const setting=settings.exists?settings.data():{};
   const openingCash=Number(setting.openingCash||0),openingBank=Number(setting.openingBank||0);
+  const rows=d.docs.map(x=>({id:x.id,...x.data()})),seen=new Set(rows.map(historyEntryKey));
+  for(const snap of [p,o])for(const doc of snap.docs){const v=doc.data(),row={...v,entryType:'Group Installment',date:v.paymentDate||v.date||'',paymentPath:doc.ref.path};const key=historyEntryKey(row);if(!seen.has(key)){rows.push(row);seen.add(key);}}
+  for(const doc of e.docs){const v=doc.data(),row={...v,entryType:'Expense',date:v.date||'',details:v.details||v.category||'Business Expense'};const mirrored=rows.find(x=>(x.entryType||x.category)==='Expense'&&x.date===row.date&&Number(x.amount)===Number(row.amount)&&String(x.paymentMode||'').toLowerCase()===String(row.paymentMode||'').toLowerCase()&&String(x.details||'').startsWith(String(row.category||'')+' — '));if(!mirrored)rows.push(row);}
   let cashReceived=0,cashPaid=0,bankReceived=0,bankPaid=0;
-  entries.docs.forEach(doc=>{
-   const v=doc.data(),type=v.entryType||v.category||'',mode=String(v.paymentMode||'').trim().toLowerCase();
-   if(v.isTest===true||!mode)return;
+  rows.forEach(v=>{
+   const type=v.entryType||v.category||'',mode=String(v.paymentMode||'bank').trim().toLowerCase();
+   if(v.isTest===true)return;
    const amount=Number(v.amount||0);if(!Number.isFinite(amount))return;
-   const incoming=type==='Group Installment'||v.direction==='in'||['Other Received','Loan Repaid','Loan Returned','Jewellery Sale','Advance Received'].includes(type);
-   const outgoing=v.direction==='out'||['Expense','Business Expense','Jewellery Purchase','Other Payment','Lent','Loan Given'].includes(type);
+   const incoming=isIncomingEntry(v),outgoing=isOutgoingEntry(v);
    if(mode==='cash'){if(incoming)cashReceived+=amount;else if(outgoing)cashPaid+=amount;}
    else {if(incoming)bankReceived+=amount;else if(outgoing)bankPaid+=amount;}
   });
@@ -181,7 +183,7 @@ async function refreshCashInHand(){
   $('cashOpening').textContent=money(openingCash);$('cashReceived').textContent=money(cashReceived);$('cashPaid').textContent=money(cashPaid);$('cashBalance').textContent=money(cashBalance);
   $('bankOpening').textContent=money(openingBank);$('bankReceived').textContent=money(bankReceived);$('bankPaid').textContent=money(bankPaid);$('bankBalance').textContent=money(bankBalance);$('totalAvailableBalance').textContent=money(cashBalance+bankBalance);
   $('cashOpeningInput').value=openingCash;$('bankOpeningInput').value=openingBank;
-  $('cashMsg').textContent='Live balances updated. Older UPI / Bank / Other modes are included under Bank. Test entries excluded.';
+  $('cashMsg').textContent='Live balances updated from member payments, party transactions and expenses. Missing payment modes are included under Bank. Test entries excluded.';
  }catch(e){$('cashMsg').textContent='Cash / Bank balance could not load: '+e.message;}
 }
 $('saveCashOpening').onclick=async()=>{const b=$('saveCashOpening');b.disabled=true;try{
