@@ -227,14 +227,20 @@ async function loadDailyRegister(){
   const incoming=v=>isIncomingEntry(v),outgoing=v=>isOutgoingEntry(v);
   rows.forEach(v=>{const dt=String(v.date||v.paymentDate||'').slice(0,10),amount=Number(v.amount||0);if(!Number.isFinite(amount)||(!incoming(v)&&!outgoing(v)))return;const isIn=incoming(v),mode=String(v.paymentMode||'').trim().toLowerCase();if(dt<date){opening+=(isIn?amount:-amount);if(mode==='cash')cash+=(isIn?amount:-amount);else if(mode)bank+=(isIn?amount:-amount);return;}if(dt===date){if(isIn)credit+=amount;else debit+=amount;if(mode==='cash')cash+=(isIn?amount:-amount);else if(mode)bank+=(isIn?amount:-amount);dayRows.push(v);}});
   let running=opening;const body=[{label:'Opening Balance',dr:0,cr:0,balance:opening,opening:true}];
-  dayRows.sort((a,b)=>String(a.createdAt?.seconds||0)-String(b.createdAt?.seconds||0)).forEach(v=>{const amount=Number(v.amount||0),isIn=incoming(v);running+=isIn?amount:-amount;body.push({label:(v.memberName||v.partyName||v.person||v.details||v.entryType||v.category||'Transaction')+' • '+(v.entryType||v.category||'Entry'),dr:isIn?0:amount,cr:isIn?amount:0,balance:running});});
+  dayRows.sort((a,b)=>String(a.createdAt?.seconds||0)-String(b.createdAt?.seconds||0)).forEach(v=>{const amount=Number(v.amount||0),isIn=incoming(v);running+=isIn?amount:-amount;body.push({label:(v.memberName||v.partyName||v.person||v.details||v.entryType||v.category||'Transaction')+' • '+(v.entryType||v.category||'Entry'),dr:isIn?0:amount,cr:isIn?amount:0,balance:running,entry:v});});
   body.push({label:'Closing Balance',dr:debit,cr:credit,balance:opening+credit-debit,closing:true});
-  $('dailyRegisterRows').innerHTML=body.map(v=>'<tr style="'+(v.opening||v.closing?'font-weight:bold;background:#fbf8f1':'')+'"><td>'+esc(v.label)+'</td><td style="text-align:right">'+(v.dr?money(v.dr):'—')+'</td><td style="text-align:right">'+(v.cr?money(v.cr):'—')+'</td><td>'+money(v.balance)+'</td></tr>').join('');
+  window.dailyRegisterActionRows=body.filter(x=>x.entry).map(x=>x.entry);
+  $('dailyRegisterRows').innerHTML=body.map(v=>{if(!v.entry)return '<tr style="font-weight:bold;background:#fbf8f1"><td>'+esc(v.label)+'</td><td style="text-align:right">'+(v.dr?money(v.dr):'—')+'</td><td style="text-align:right">'+(v.cr?money(v.cr):'—')+'</td><td>'+money(v.balance)+'</td></tr>';const ix=window.dailyRegisterActionRows.indexOf(v.entry),amt=v.dr||v.cr;return '<tr><td>'+esc(v.label)+'</td><td style="text-align:right">'+(v.dr?'<button type="button" class="daily-amount" data-daily-row="'+ix+'" style="width:auto;min-height:0;margin:0;padding:4px;background:transparent;color:#a32626">'+money(v.dr)+'</button>':'—')+'</td><td style="text-align:right">'+(v.cr?'<button type="button" class="daily-amount" data-daily-row="'+ix+'" style="width:auto;min-height:0;margin:0;padding:4px;background:transparent;color:#16794b">'+money(v.cr)+'</button>':'—')+'</td><td>'+money(v.balance)+'<div class="daily-row-actions hidden" id="dailyActions'+ix+'" style="display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="secondary" data-daily-edit="'+ix+'" style="width:auto">Edit</button><button type="button" class="secondary" data-daily-delete="'+ix+'" style="width:auto;background:#fff0e9;color:#8b2b1d">Delete</button></div></td></tr>';}).join('');
   $('dailyRegisterSummary').textContent=date+' • Opening: '+money(opening)+' • Credit: '+money(credit)+' • Debit: '+money(debit)+' • Closing: '+money(opening+credit-debit);
   $('dailyCashBalance').textContent=money(cash);$('dailyBankBalance').textContent=money(bank);
  }catch(err){$('dailyRegisterSummary').textContent='Could not load day book: '+err.message;$('dailyRegisterRows').innerHTML='';}
  finally{if(btn)btn.disabled=false;}
 }
+$('dailyRegisterRows').addEventListener('click',async e=>{
+ const amount=e.target.closest('[data-daily-row]');if(amount){const ix=Number(amount.dataset.dailyRow);document.querySelectorAll('.daily-row-actions').forEach(x=>x.classList.add('hidden'));const panel=$('dailyActions'+ix);if(panel)panel.classList.toggle('hidden');return;}
+ const edit=e.target.closest('[data-daily-edit]');if(edit){const v=window.dailyRegisterActionRows?.[Number(edit.dataset.dailyEdit)];if(!v)return;const t=v.entryType||v.category||'';if(t==='Expense')return window.editExpenseEntry?.(v.id,v.dailyExpensePath||'');if(['Lent','Loan Repaid','Other Received','Jewellery Purchase','Jewellery Sale','Advance Received','Other Payment'].includes(t))return window.editPartyEntry?.(v.id,v.otherAccountPath||'');alert('Member installment editing is handled from its payment record.');return;}
+ const del=e.target.closest('[data-daily-delete]');if(del){const v=window.dailyRegisterActionRows?.[Number(del.dataset.dailyDelete)];if(!v)return;const t=v.entryType||v.category||'';if(t==='Expense')return window.deleteExpenseEntry?.(v.id,v.dailyExpensePath||'');if(['Lent','Loan Repaid','Other Received','Jewellery Purchase','Jewellery Sale','Advance Received','Other Payment'].includes(t))return window.deletePartyEntry?.(v.id,v.otherAccountPath||'');alert('Member installment deletion is handled from its payment record.');}
+});
 $('loadDailyRegister').onclick=loadDailyRegister;
 $('dailyRegisterDate').addEventListener('change',loadDailyRegister);
 function historyEntryKey(v){return String(v.receiptNo||v.receipt||v.paymentPath||[v.entryType||v.category||'',v.date||v.paymentDate||'',v.memberName||v.partyName||v.person||'',v.amount||'',v.details||''].join('|'));}
@@ -266,6 +272,7 @@ async function editPartyEntry(dayId,partyPath){
   await refreshAll();await loadDayBookHistory();await loadDailyRegister();alert('Party transaction updated. Party ledger and Cash/Bank balances refreshed.');
  }catch(e){alert('Could not edit party transaction: '+e.message);}
 }
+window.editPartyEntry=editPartyEntry;window.deletePartyEntry=deletePartyEntry;
 async function deletePartyEntry(dayId,partyPath){
  if(!confirm('Delete this party transaction from Day Book and Person Ledger? This cannot be undone.'))return;
  try{const batch=db.batch();batch.delete(db.collection('dayBookEntries').doc(dayId));if(partyPath)batch.delete(db.doc(partyPath));await batch.commit();await refreshAll();await loadDayBookHistory();await loadDailyRegister();alert('Party transaction deleted from Day Book and Person Ledger. Balances refreshed.');}
@@ -290,6 +297,7 @@ async function deleteExpenseEntry(dayId,expensePath){
  try{const batch=db.batch();batch.delete(db.collection('dayBookEntries').doc(dayId));if(expensePath)batch.delete(db.doc(expensePath));await batch.commit();await refreshAll();await loadDayBookHistory();await loadDailyRegister();alert('Expense deleted and balances refreshed.');}
  catch(e){alert('Could not delete expense: '+e.message);}
 }
+window.editExpenseEntry=editExpenseEntry;window.deleteExpenseEntry=deleteExpenseEntry;
 function isIncomingEntry(v){const t=v.entryType||v.category||'';return v.direction==='in'||['Group Installment','Other Received','Loan Repaid','Loan Returned','Jewellery Sale','Advance Received'].includes(t)||!!v.paymentPath;}
 function isOutgoingEntry(v){const t=v.entryType||v.category||'';return v.direction==='out'||['Expense','Business Expense','Jewellery Purchase','Other Payment','Lent','Loan Given'].includes(t);}
 async function loadDayBookHistory(){try{
