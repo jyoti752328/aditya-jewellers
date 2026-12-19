@@ -84,7 +84,7 @@ exports.autoLinkOfflineMember=onCall({region:"asia-south1",maxInstances:10},asyn
     const v=old.data();
     if(v.offlinePaymentId!==source.id||v.memberUid!==uid||v.receiptNo!==p.receiptNo||v.groupId!==mappedId)throw new HttpsError("already-exists","Payment ID collision for receipt "+p.receiptNo+". Offline records remain unchanged; Admin review required.");
    }else{
-    batch.set(dest,{memberUid:uid,memberName:m.name,phone,memberId:m.memberId,groupId:mappedId,groupName:mappedName,shares:p.shares,luckyNumbers:p.luckyNumbers||[],amount:p.amount,paymentDate:p.paymentDate,paymentMonth:p.paymentMonth,transactionId:p.transactionId||"",receiptNo:p.receiptNo,isTest:!!p.isTest,createdBy:p.createdBy||ADMIN_UID,createdAt:p.createdAt||FieldValue.serverTimestamp(),linkedFromOffline:true,offlinePaymentId:source.id});
+    batch.set(dest,{memberUid:uid,memberName:m.name,phone,memberId:m.memberId,groupId:mappedId,groupName:mappedName,shares:p.shares,luckyNumbers:p.luckyNumbers||[],amount:p.amount,paymentDate:p.paymentDate,paymentMonth:p.paymentMonth,monthAllocations:Array.isArray(p.monthAllocations)?p.monthAllocations:[],transactionId:p.transactionId||"",receiptNo:p.receiptNo,isTest:!!p.isTest,createdBy:p.createdBy||ADMIN_UID,createdAt:p.createdAt||FieldValue.serverTimestamp(),linkedFromOffline:true,offlinePaymentId:source.id});
    }
   }
   await batch.commit();
