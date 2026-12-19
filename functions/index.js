@@ -7,7 +7,7 @@ initializeApp();const db=getFirestore();const ADMIN_UID="XfGHOAvHmgaJiMgZcf989Lo
 exports.autoLinkOfflineMember=onCall({region:"asia-south1",maxInstances:10},async(request)=>{
  if(!request.auth)throw new HttpsError("unauthenticated","Please verify your mobile number first.");
  const uid=request.auth.uid,verified=request.auth.token.phone_number||"";
- if(!/^\\+91[0-9]{10}$/.test(verified))throw new HttpsError("permission-denied","Verified Indian mobile number not found.");
+ if(!/^\+91[0-9]{10}$/.test(verified))throw new HttpsError("permission-denied","Verified Indian mobile number not found.");
  const phone=verified.slice(3),userRef=db.collection("users").doc(uid),userSnap=await userRef.get();
  if(!userSnap.exists||userSnap.data().role!=="member"||String(userSnap.data().phone||"")!==phone)throw new HttpsError("permission-denied","Registered member profile does not match the verified mobile.");
  const userData=userSnap.data();
