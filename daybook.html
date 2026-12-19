@@ -5,23 +5,14 @@
 </style></head><body><header><h2>ADITYA JEWELLERS</h2><p>DAILY BUSINESS DAY BOOK</p></header><main>
 <section class="card" id="loginBox"><h3>Admin Login</h3><p class="muted">Use your existing Aditya Jewellers Admin login.</p><input id="email" type="email" placeholder="Admin email"><input id="password" type="password" placeholder="Admin password"><button id="login">Sign In</button><p id="loginMsg" class="status">Please sign in.</p></section>
 <div id="app" class="hidden">
-<section class="card"><h3>Day Book — Quick Menu</h3><p class="muted">Choose what you want to do. Your existing records and reports remain unchanged.</p><div class="quick-menu">
-<button type="button" onclick="goDayBook('cashCard')">💰 Cash &amp; Bank Balances</button>
-<button type="button" onclick="goDayBook('newEntryCard')">➕ New Collection / Entry</button>
-<button type="button" onclick="goDayBook('historyCard')">📒 Day Book History</button>
-<button type="button" onclick="goDayBook('memberRegisterCard')">👥 Member Register</button>
-<button type="button" onclick="goDayBook('collectionReportCard')">📊 Monthly Collection &amp; Pending</button>
-<button type="button" onclick="goDayBook('recentEntriesCard')">🧾 Recent Entries</button>
-</div></section>
 <section class="card" id="dailyRegisterCard">
-<h3>📒 Daily Day Book – Debit &amp; Credit</h3>
-<p class="muted">Date-wise account summary. Credit (Cr.) means money received; Debit (Dr.) means money paid.</p>
+<h3>📒 Daily Day Book</h3>
+<p class="muted">One date at a time. DR = money paid • CR = money received • Balance = running balance.</p>
 <label for="dailyRegisterDate">Select Date</label><input id="dailyRegisterDate" type="date">
-<button type="button" id="loadDailyRegister">Show Day Book</button>
+<button type="button" id="loadDailyRegister">View This Day</button>
 <div id="dailyRegisterSummary" class="status">Select a date to view its account.</div>
-<div style="overflow-x:auto"><table id="dailyRegisterTable" style="width:100%;border-collapse:collapse;min-width:560px"><thead><tr style="background:#f5f0e7"><th style="padding:10px;text-align:left">Particulars</th><th style="padding:10px;text-align:right">Debit (Dr.)</th><th style="padding:10px;text-align:right">Credit (Cr.)</th><th style="padding:10px;text-align:right">Balance</th></tr></thead><tbody id="dailyRegisterRows"></tbody></table></div>
-<div class="grid" style="margin-top:12px"><div class="kpi">Cash Balance<b id="dailyCashBalance">₹0</b></div><div class="kpi">Bank Balance<b id="dailyBankBalance">₹0</b></div></div>
-<p class="muted">Opening and closing balances are calculated from existing genuine entries. Test entries are excluded. Existing records are not changed.</p>
+<div style="overflow-x:auto"><table id="dailyRegisterTable" style="width:100%;border-collapse:collapse;min-width:430px"><thead><tr style="background:#f5f0e7"><th style="padding:10px;text-align:left">Particulars</th><th style="padding:10px;text-align:right">DR (Paid)</th><th style="padding:10px;text-align:right">CR (Received)</th><th style="padding:10px;text-align:right">Balance</th></tr></thead><tbody id="dailyRegisterRows"></tbody></table></div>
+<p class="muted">Balance starts with the opening balance, updates after every DR / CR entry, and ends at the closing balance. Genuine entries only; test entries are excluded.</p>
 </section>
 <section class="card" id="cashCard"><h3>💰 Cash &amp; Bank — Live Balances</h3>
 <div class="kpis"><div class="kpi">Opening Cash<b id="cashOpening">₹0</b></div><div class="kpi">Cash Received<b id="cashReceived">₹0</b></div><div class="kpi">Cash Paid<b id="cashPaid">₹0</b></div></div>
@@ -233,7 +224,7 @@ async function loadDailyRegister(){
   body.push({label:'Closing Balance',dr:debit,cr:credit,balance:opening+credit-debit,closing:true});
   window.dailyRegisterActionRows=body.filter(x=>x.entry).map(x=>x.entry);
   $('dailyRegisterRows').innerHTML=body.map(v=>{if(!v.entry)return '<tr style="font-weight:bold;background:#fbf8f1"><td>'+esc(v.label)+'</td><td style="text-align:right">'+(v.dr?money(v.dr):'—')+'</td><td style="text-align:right">'+(v.cr?money(v.cr):'—')+'</td><td>'+money(v.balance)+'</td></tr>';const ix=window.dailyRegisterActionRows.indexOf(v.entry),amt=v.dr||v.cr,t=v.entry.entryType||v.entry.category||'',manageable=(t==='Expense'||['DR','CR','Lent','Loan Repaid','Other Received','Jewellery Purchase','Jewellery Sale','Advance Received','Other Payment'].includes(t)),amountCell=(value,color)=>value?(manageable?'<button type="button" class="daily-amount" data-daily-row="'+ix+'" style="width:auto;min-height:0;margin:0;padding:4px;background:transparent;color:'+color+'">'+money(value)+'</button>':money(value)):'—';return '<tr><td>'+esc(v.label)+'</td><td style="text-align:right">'+amountCell(v.dr,'#a32626')+'</td><td style="text-align:right">'+amountCell(v.cr,'#16794b')+'</td><td>'+money(v.balance)+(manageable?'<div class="daily-row-actions hidden" id="dailyActions'+ix+'" style="display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="secondary" data-daily-edit="'+ix+'" style="width:auto">Edit</button><button type="button" class="secondary" data-daily-delete="'+ix+'" style="width:auto;background:#fff0e9;color:#8b2b1d">Delete</button></div>':'')+'</td></tr>';}).join('');
-  $('dailyRegisterSummary').textContent=date+' • Opening: '+money(opening)+' • Credit: '+money(credit)+' • Debit: '+money(debit)+' • Closing: '+money(opening+credit-debit);
+  $('dailyRegisterSummary').textContent='Opening Balance: '+money(opening)+'   |   DR Total: '+money(debit)+'   |   CR Total: '+money(credit)+'   |   Closing Balance: '+money(opening+credit-debit);
   $('dailyCashBalance').textContent=money(cash);$('dailyBankBalance').textContent=money(bank);
  }catch(err){$('dailyRegisterSummary').textContent='Could not load day book: '+err.message;$('dailyRegisterRows').innerHTML='';}
  finally{if(btn)btn.disabled=false;}
