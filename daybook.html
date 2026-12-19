@@ -261,16 +261,17 @@ async function editPartyEntry(dayId,partyPath){
   const ref=db.collection('dayBookEntries').doc(dayId),snap=await ref.get();if(!snap.exists)throw Error('Party transaction not found.');
   const v=snap.data(),legacyType=v.entryType||v.category||'',defaultType=['Lent','Jewellery Purchase','Other Payment','Loan Given'].includes(legacyType)?'DR':(['Loan Repaid','Other Received','Jewellery Sale','Advance Received','Loan Returned'].includes(legacyType)?'CR':(v.direction==='in'?'CR':'DR'));
   const type=prompt('Entry Type (DR or CR):',defaultType);if(type===null)return;
-  if(!['DR','CR'].includes(type.trim().toUpperCase()))throw Error('Enter only DR or CR.');
+  const cleanType=type.trim().toUpperCase();if(!['DR','CR'].includes(cleanType))throw Error('Enter only DR or CR.');
   const name=prompt('Person / party name:',v.partyName||'');if(name===null)return;
   const details=prompt('Details:',v.details||'');if(details===null)return;
   const amountText=prompt('Amount (₹):',String(v.amount||''));if(amountText===null)return;
   const date=prompt('Date (YYYY-MM-DD):',String(v.date||''));if(date===null)return;
   const mode=prompt('Payment mode (Cash or Bank):',v.paymentMode||'Bank');if(mode===null)return;
-  const amount=Number(amountText),cleanMode=String(mode).trim(),incoming=['Loan Repaid','Other Received','Jewellery Sale','Advance Received'].includes(type.trim());
-  if(name.trim().length<2||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!['cashconst amount=Number(amountText),cleanMode=String(mode).trim(),cleanType=type.trim().toUpperCase(),incoming=cleanType==='CR';
-  if(name.trim().length<2||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!['cash','bank'].includes(cleanMode.toLowerCase()))throw Error('Enter valid party name, amount, date and Cash/Bank mode.');
-  const patch={partyName:name.trim(),entryType:cleanType,category:cleanType,date,amount,details:details.trim(),direction:incoming?'in':'out',paymentMode:cleanMode,updatedAt:sv(),updatedBy:auth.currentUser.uid};freshed.');
+  const amount=Number(amountText),cleanMode=String(mode).trim(),incoming=cleanType==='CR';
+  if(name.trim().length<2||!Number.isFinite(amount)||amount<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!['cash','bank'].includes(cleanMode.toLowerCase()))throw Error('Enter valid party name, amount, date and Cash/Bank mode.');
+  const patch={partyName:name.trim(),entryType:cleanType,category:cleanType,date,amount,details:details.trim(),direction:incoming?'in':'out',paymentMode:cleanMode,updatedAt:sv(),updatedBy:auth.currentUser.uid};
+  const batch=db.batch();batch.update(ref,patch);if(partyPath)batch.update(db.doc(partyPath),patch);await batch.commit();
+  await refreshAll();await loadDayBookHistory();await loadDailyRegister();alert('Party transaction updated. Party ledger and Cash/Bank balances refreshed.');
  }catch(e){alert('Could not edit party transaction: '+e.message);}
 }
 window.editPartyEntry=editPartyEntry;window.deletePartyEntry=deletePartyEntry;
