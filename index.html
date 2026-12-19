@@ -101,7 +101,7 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
 
 $("login").onclick=async()=>{$("msg").textContent="Signing in…";try{
  const id=$("loginId").value.trim(),pw=$("loginPass").value;if(!/^\d{10}$/.test(id)||!pw)throw Error("Enter your registered 10-digit mobile number and password.");
- const c=await auth.signInWithEmailAndPassword(emailFor(id),pw);
+ await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);const c=await auth.signInWithEmailAndPassword(emailFor(id),pw);
  if(c.user.uid==="XfGHOAvHmgaJiMgZcf989LoMQE22"){await auth.signOut();throw Error("Admin please use the separate Admin Dashboard link.");}
  const d=await db.collection("users").doc(c.user.uid).get();
  if(!d.exists||d.data().role!=="member"){await auth.signOut();throw Error("Member account not found. Please contact Aditya Jewellers.");}
