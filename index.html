@@ -63,7 +63,7 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
    await registeredUser.updatePassword(pw);
  }
  if(!existing.exists){
-   await userRef.set({name,phone,role:"member",status:"active",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   await userRef.set({name,phone,role:"member",status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    if(referralCode && referralCode!==registeredUser.uid){
      const codeDoc=await db.collection("referralCodes").doc(referralCode).get();
      if(codeDoc.exists && codeDoc.data().ownerUid===referralCode){
@@ -72,10 +72,8 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
        catch(referralError){console.warn("Referral could not be recorded. Admin can review after Firestore rules are published.",referralError);}
      }
    }
- }else if(existing.data().status==="pending"){
-   await userRef.update({status:"active"});
  }
- $("regMsg").textContent=existing.exists?"Registration successful! Your existing member records are being opened.":"Registration successful! Your account is active. You can use Investment Gold Plan now; Group details will appear if Admin assigns a Group.";
+ $("regMsg").textContent=existing.exists?"Registration successful! Your existing member records are being opened.":"Registration successful! Your details are saved. If an existing offline member record matches your mobile, Admin will connect that record and preserve its Member ID, Group, Lucky Number and payment history.";
  await registeredUser.reload();
  location.href="member.html";
  }catch(e){$("regMsg").textContent="Registration failed: "+(e.code?e.code+" — ":"")+e.message;if(verifiedPhoneUser&&verifiedPhoneUser.email){$("regMsg").textContent+=" Your verified account may already be linked; do not repeat registration. Contact Admin for help.";}}finally{b.disabled=false;}};
