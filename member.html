@@ -269,6 +269,7 @@ auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(()=>auth.onAuthSt
   if(!p.exists||p.data().role!=='member'||!['active','pending'].includes(p.data().status))
    throw Error('Member profile not found or inactive. Please contact Aditya Jewellers.');
   const m=p.data();
+  window.memberProfileLinkedOfflineId=m.linkedOfflineMemberId||'';
   currentUser=u;memberLoadFinished=true;clearTimeout(memberLoadWatch);
   $('name').textContent=m.name||'Member';
   $('mid').textContent=m.memberId||'Not assigned yet';
@@ -416,8 +417,17 @@ async function loadLuckyDrawDetails(){
 async function loadDuesSummary(u){
  const root=$('duesSummary');
  try{
-  const snap=await db.collection('payments').where('memberUid','==',u.uid).get();
-  const payments=snap.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.isTest!==true);
+  const [snap,legacySnap]=await Promise.all([
+   db.collection('payments').where('memberUid','==',u.uid).get(),
+   currentUser&&currentUser.uid===u.uid&&window.memberProfileLinkedOfflineId
+    ?db.collection('offlinePayments').where('offlineMemberId','==',window.memberProfileLinkedOfflineId).get()
+    :Promise.resolve({docs:[]})
+  ]);
+  const currentPayments=snap.docs.map(d=>({id:d.id,...d.data()}));
+  const copiedIds=new Set(currentPayments.map(p=>p.offlinePaymentId).filter(Boolean));
+  const currentIds=new Set(currentPayments.map(p=>p.id));
+  const legacyPayments=legacySnap.docs.filter(d=>!currentIds.has(d.id)&&!copiedIds.has(d.id)).map(d=>({id:d.id,...d.data()}));
+  const payments=[...currentPayments,...legacyPayments].filter(p=>p.isTest!==true);
   const today=new Date(),todayKey=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0'),todayDay=today.getDate();
   const all=[];let totalScheduled=0,totalPaid=0,upcomingTotal=0,dueTotal=0,overdueTotal=0,paidCount=0,partialCount=0;
   for(const m of memberships){
