@@ -51,6 +51,24 @@ exports.autoLinkOfflineMember=onCall({region:"asia-south1",maxInstances:10},asyn
   groupIdMap[oldId]=targetId;groupNameMap[targetId]=currentName;
   resolved.push({...x,groupId:targetId,groupName:currentName,shares,luckyNumbers:lucky});
  }
+ for(const x of resolved){
+  const wanted=new Set(x.luckyNumbers.map(n=>String(Number(n))));
+  const [assigned,offlineAssigned]=await Promise.all([
+   db.collectionGroup("memberships").where("groupId","==",x.groupId).get(),
+   db.collection("offlineMembers").where("groupId","==",x.groupId).get()
+  ]);
+  for(const d of assigned.docs){
+   const parent=d.ref.parent.parent;
+   if(parent&&parent.id===offlineId&&parent.parent.id==="offlineMembers")continue;
+   const nums=(d.data().luckyNumbers||[]).map(n=>String(Number(n)));
+   if(nums.some(n=>wanted.has(n)))throw new HttpsError("failed-precondition","A Lucky Number from this Offline profile is already assigned to another member in Group "+x.groupName+". Admin review required.");
+  }
+  for(const d of offlineAssigned.docs){
+   if(d.id===offlineId)continue;
+   const nums=(d.data().luckyNumbers||[]).map(n=>String(Number(n)));
+   if(nums.some(n=>wanted.has(n)))throw new HttpsError("failed-precondition","A Lucky Number from this Offline profile is already assigned to another Offline member in Group "+x.groupName+". Admin review required.");
+  }
+ }
  const paymentSnap=await db.collection("offlinePayments").where("offlineMemberId","==",offlineId).get();
  const paymentDocs=paymentSnap.docs;
  for(const d of paymentDocs){
