@@ -464,6 +464,9 @@ async function loadDuesSummary(u){
   if(reminderBanner){reminderBanner.style.display=reminderCount?'block':'none';if(reminderText)reminderText.textContent=reminderCount+' installment reminder(s) across your Groups. Total balance: '+money(reminderRows.reduce((n,x)=>n+x.balance,0));if(reminderDetails)reminderDetails.innerHTML=reminderRows.map(x=>'<div class="row"><span><b>'+esc(x.groupName)+'</b> • '+esc(fmtMonth(x.month))+' • '+x.status.toUpperCase()+'</span><b>'+money(x.balance)+'</b></div>').join('');}
   if(bell)bell.onclick=()=>{if(reminderDetails)reminderDetails.hidden=!reminderDetails.hidden;};
   const viewReminders=$('viewReminders');if(viewReminders)viewReminders.onclick=()=>{if(reminderDetails)reminderDetails.hidden=!reminderDetails.hidden;};
+  // Keep the account dashboard total in sync with the same genuine-payment calculation used by the installment tracker.
+  // This also prevents the top card staying at ₹0 if the separate passbook query fails.
+  $('paid').textContent=money(totalPaid);
   const remaining=Math.max(0,totalScheduled-totalPaid),progress=totalScheduled?Math.min(100,Math.round(totalPaid/totalScheduled*100)):0;
   const labels={paid:'PAID',upcoming:'UPCOMING',due:'DUE',overdue:'OVERDUE',partial:'PARTIALLY PAID',exempt:'WINNING SHARE — NO FUTURE INSTALLMENT'};
   const classes={paid:'status-paid',upcoming:'status-upcoming',due:'status-due',overdue:'status-overdue',partial:'status-partial',exempt:'status-paid'};
