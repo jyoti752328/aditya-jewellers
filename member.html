@@ -275,7 +275,25 @@ auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(()=>auth.onAuthSt
   $('mid').textContent=m.memberId||'Not assigned yet';
   $('phone').textContent=m.phone||'—';
   const ms=await ref.collection('memberships').get();
-  memberships=ms.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.status!=='inactive');
+  memberships=ms.docs.map(d=>({id:d.id,...d.data()}));
+  // Linked offline profiles can hold the authoritative Group share-exemption records.
+  // Merge them into the signed-in account so Lucky Draw winners stop future dues in the member tracker too.
+  if(m.linkedOfflineMemberId){
+   try{
+    const offlineRef=db.collection('offlineMembers').doc(m.linkedOfflineMemberId),offlineSnap=await offlineRef.get();
+    if(offlineSnap.exists){
+     const offlineData=offlineSnap.data()||{},offlineMembershipSnap=await offlineRef.collection('memberships').get();
+     const offlineMemberships=offlineMembershipSnap.docs.map(d=>({id:d.id,...d.data()}));
+     if(!offlineMemberships.length&&offlineData.groupId)offlineMemberships.push({id:offlineData.groupId,...offlineData});
+     for(const om of offlineMemberships){
+      const gid=om.groupId||om.id,idx=memberships.findIndex(x=>x.id===gid||x.groupId===gid);
+      if(idx>=0)memberships[idx]={...memberships[idx],luckyNumbers:memberships[idx].luckyNumbers?.length?memberships[idx].luckyNumbers:(om.luckyNumbers||[]),shareExemptions:{...(om.shareExemptions||{}),...(memberships[idx].shareExemptions||{})}};
+      else if(om.status!=='inactive')memberships.push({...om,id:gid,groupId:gid});
+     }
+    }
+   }catch(e){console.warn('Linked offline Group exemption details could not be merged:',e);}
+  }
+  memberships=memberships.filter(x=>x.status!=='inactive');
   let shares=0,monthly=0;
   memberships.forEach(x=>{
    shares+=Number(x.shares||1);
@@ -316,7 +334,22 @@ async function loadMyReferrals(u,m){
  }catch(e){$('referralHistory').textContent='Referral details could not load. Please refresh or contact Admin.';}
 }
 function memberExemptedShares(a,month){const nums=new Set((a.luckyNumbers||[]).map(String));return Object.entries(a.shareExemptions||{}).filter(([n,x])=>nums.has(String(n))&&x&&x.effectiveFromMonth&&String(x.effectiveFromMonth)<=String(month)).length;}
-function memberPaymentAllocationsOf(p){if(Array.isArray(p.monthAllocations)&&p.monthAllocations.length)return p.monthAllocations;const start=String(p.paymentMonth||p.paymentDate||'').slice(0,7),unit=Number(p.monthlyAmount||Number(p.shares||1)*3000),amount=Number(p.amount||0);if(!/^\d{4}-\d{2}$/.test(start)||unit<=0||amount<=unit||Math.abs(amount/unit-Math.round(amount/unit))>0.001)return [];const count=Math.round(amount/unit),[y,mo]=start.split('-').map(Number);return Array.from({length:count},(_,i)=>{const d=new Date(y,mo-1+i,1);return {month:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),amount:unit};});}
+function memberPaymentAllocationsOf(p,membership){
+ if(Array.isArray(p.monthAllocations)&&p.monthAllocations.length)return p.monthAllocations;
+ const start=String(p.paymentMonth||p.paymentDate||'').slice(0,7),amount=Number(p.amount||0);
+ if(!/^\d{4}-\d{2}$/.test(start)||amount<=0)return [];
+ // Older lump-sum receipts may not contain monthAllocations. Spread them forward
+ // over each month's actual payable amount, including Lucky Draw exemptions.
+ let remaining=amount,[y0,mo0]=start.split('-').map(Number),out=[];
+ for(let i=0;i<60&&remaining>0.001;i++){
+  const d=new Date(y0,mo0-1+i,1),key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  const due=membership?memberMonthlyDue(membership,key):Number(p.monthlyAmount||Number(p.shares||1)*3000);
+  if(due<=0)continue;
+  const allocated=Math.min(remaining,due);
+  out.push({month:key,amount:allocated});remaining-=allocated;
+ }
+ return out;
+}
 function memberMonthlyDue(a,month){return Math.max(0,Number(a.shares||1)-memberExemptedShares(a,month))*3000;}
 function renderGroups(){
  const root=$('groups');root.innerHTML='';
@@ -438,8 +471,8 @@ async function loadDuesSummary(u){
    let [year,month]=String(gd.schemeStartMonth).split('-').map(Number);
    for(let i=0;i<duration;i++){
     const key=year+'-'+String(month).padStart(2,'0');
-    const monthlyDue=memberMonthlyDue(m,key),monthPayments=payments.filter(p=>p.groupId===m.groupId&&(memberPaymentAllocationsOf(p).length?memberPaymentAllocationsOf(p).some(a=>a.month===key):String(p.paymentMonth||String(p.paymentDate||'').slice(0,7))===key));
-    const paid=monthPayments.reduce((sum,p)=>{const allocations=memberPaymentAllocationsOf(p);return sum+(allocations.length?allocations.filter(a=>a.month===key).reduce((n,a)=>n+Number(a.amount||0),0):Number(p.amount||0));},0),balance=Math.max(0,monthlyDue-paid);
+    const monthlyDue=memberMonthlyDue(m,key),monthPayments=payments.filter(p=>p.groupId===m.groupId&&(memberPaymentAllocationsOf(p,m).some(a=>a.month===key)));
+    const paid=monthPayments.reduce((sum,p)=>{const allocations=memberPaymentAllocationsOf(p,m);return sum+allocations.filter(a=>a.month===key).reduce((n,a)=>n+Number(a.amount||0),0);},0),balance=Math.max(0,monthlyDue-paid);
     let status=monthlyDue<=0?'exempt':'upcoming';
     if(status!=='exempt'&&balance===0)status='paid';else if(status!=='exempt'&&paid>0)status='partial';else if(status!=='exempt'&&key<todayKey)status='overdue';
     else if(status!=='exempt'&&key===todayKey){
@@ -571,7 +604,7 @@ async function loadPayments(u,m){
     const label=isPaid?'Confirmed Payment':state==='pending'?'Pending Admin Approval':'Rejected';
     const cls=isPaid?'':' '+(state==='pending'?'pending':'rejected');
     const box=document.createElement('div');box.className='passbook-row';
-    box.innerHTML='<div class="passbook-row-head"><div><b>'+money(x.amount)+'</b><div class="muted">'+esc((x.recordType==='payment'&&memberPaymentAllocationsOf(x).length?memberPaymentAllocationsOf(x).map(a=>monthName(a.month)).join(', '):x.paymentMonth)||'Month not specified')+' • '+esc(x.paymentDate||'Date not recorded')+'</div></div><span class="passbook-status'+cls+'">'+label+'</span></div>'+
+    box.innerHTML='<div class="passbook-row-head"><div><b>'+money(x.amount)+'</b><div class="muted">'+esc((x.recordType==='payment'&&memberPaymentAllocationsOf(x,memberships.find(m=>m.groupId===x.groupId)).length?memberPaymentAllocationsOf(x,memberships.find(m=>m.groupId===x.groupId)).map(a=>monthName(a.month)).join(', '):x.paymentMonth)||'Month not specified')+' • '+esc(x.paymentDate||'Date not recorded')+'</div></div><span class="passbook-status'+cls+'">'+label+'</span></div>'+
      '<div class="row"><span>Group</span><b>'+esc(x.groupName||x.groupId||'—')+'</b></div>'+
      '<div class="row"><span>Receipt Number</span><b>'+esc(x.receiptNo||'Not generated yet')+'</b></div>'+
      '<div class="row"><span>Transaction / UTR</span><b>'+esc(x.transactionId||'—')+'</b></div>'+
