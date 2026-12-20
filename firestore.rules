@@ -108,11 +108,17 @@ service cloud.firestore {
     match /otherAccounts/{entryId} { allow read, create, update, delete: if isAdmin(); }
     match /dailyExpenses/{entryId} { allow read, create, update, delete: if isAdmin(); }
     match /offlineMembers/{offlineMemberId} {
-      allow read: if isAdmin() || (signedIn() && resource.data.linkedUid == request.auth.uid);
+      allow read: if isAdmin() || (signedIn() && (
+        resource.data.linkedUid == request.auth.uid ||
+        resource.data.phone == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.phone
+      ));
       allow create, update, delete: if isAdmin();
     }
     match /offlineMembers/{offlineMemberId}/memberships/{membershipId} {
-      allow read: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/offlineMembers/$(offlineMemberId)).data.linkedUid == request.auth.uid);
+      allow read: if isAdmin() || (signedIn() && (
+        get(/databases/$(database)/documents/offlineMembers/$(offlineMemberId)).data.linkedUid == request.auth.uid ||
+        get(/databases/$(database)/documents/offlineMembers/$(offlineMemberId)).data.phone == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.phone
+      ));
       allow create, update, delete: if isAdmin();
     }
     match /offlinePayments/{paymentId} { allow read: if isAdmin() || (signedIn() && resource.data.offlineMemberId is string && resource.data.offlineMemberId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.linkedOfflineMemberId); allow create, update, delete: if isAdmin(); }
