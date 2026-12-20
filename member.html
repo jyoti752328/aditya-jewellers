@@ -278,10 +278,18 @@ auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(()=>auth.onAuthSt
   memberships=ms.docs.map(d=>({id:d.id,...d.data()}));
   // Linked offline profiles can hold the authoritative Group share-exemption records.
   // Merge them into the signed-in account so Lucky Draw winners stop future dues in the member tracker too.
-  if(m.linkedOfflineMemberId){
+  {
    try{
-    const offlineRef=db.collection('offlineMembers').doc(m.linkedOfflineMemberId),offlineSnap=await offlineRef.get();
-    if(offlineSnap.exists){
+    let offlineRef=null,offlineSnap=null;
+    if(m.linkedOfflineMemberId){
+     offlineRef=db.collection('offlineMembers').doc(m.linkedOfflineMemberId);
+     offlineSnap=await offlineRef.get();
+    }else if(m.phone){
+     const matches=await db.collection('offlineMembers').where('phone','==',m.phone).limit(2).get();
+     if(matches.size===1){offlineSnap=matches.docs[0];offlineRef=offlineSnap.ref;}
+     else if(matches.size>1)console.warn('More than one offline profile matches this member phone; draw exemptions were not merged.');
+    }
+    if(offlineSnap&&offlineSnap.exists){
      const offlineData=offlineSnap.data()||{},offlineMembershipSnap=await offlineRef.collection('memberships').get();
      const offlineMemberships=offlineMembershipSnap.docs.map(d=>({id:d.id,...d.data()}));
      if(!offlineMemberships.length&&offlineData.groupId)offlineMemberships.push({id:offlineData.groupId,...offlineData});
@@ -291,7 +299,7 @@ auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(()=>auth.onAuthSt
       else if(om.status!=='inactive')memberships.push({...om,id:gid,groupId:gid});
      }
     }
-   }catch(e){console.warn('Linked offline Group exemption details could not be merged:',e);}
+   }catch(e){console.warn('Own offline Group exemption details could not be merged:',e);}
   }
   memberships=memberships.filter(x=>x.status!=='inactive');
   const summaryMonth=new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0');
