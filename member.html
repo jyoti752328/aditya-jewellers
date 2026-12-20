@@ -294,10 +294,11 @@ auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(()=>auth.onAuthSt
    }catch(e){console.warn('Linked offline Group exemption details could not be merged:',e);}
   }
   memberships=memberships.filter(x=>x.status!=='inactive');
+  const summaryMonth=new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0');
   let shares=0,monthly=0;
   memberships.forEach(x=>{
    shares+=Number(x.shares||1);
-   monthly+=Number(x.monthlyAmount||Number(x.shares||1)*3000);
+   monthly+=memberMonthlyDue(x,summaryMonth);
   });
   $('shares').textContent=shares;$('monthly').textContent=money(monthly);
   $('status').textContent=memberships.length?
@@ -351,6 +352,13 @@ function memberPaymentAllocationsOf(p,membership){
  return out;
 }
 function memberMonthlyDue(a,month){return Math.max(0,Number(a.shares||1)-memberExemptedShares(a,month))*3000;}
+function monthName(value){
+ const match=String(value||'').match(/^(\d{4})-(\d{2})$/);
+ if(!match)return String(value||'');
+ const y=Number(match[1]),m=Number(match[2]);
+ if(m<1||m>12)return String(value||'');
+ return new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+}
 function renderGroups(){
  const root=$('groups');root.innerHTML='';
  if(!memberships.length){root.textContent='No Group is linked to this account yet. Your account is active; you can use the Investment Gold Plan.';return;}
