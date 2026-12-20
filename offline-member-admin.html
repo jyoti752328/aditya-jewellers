@@ -386,7 +386,7 @@ $('saveEdit').onclick = async () => {
   const currentName=String(groupSnap.data().name||targetId);
   if(targetMembership){const tm=targetMembership;if(Number(tm.shares||1)!==shares||[...(tm.luckyNumbers||[])].map(String).sort().join(',')!==lucky.join(','))throw Error('Registered account has a different shares/Lucky Number assignment in '+currentName+'. No records changed.');}
   groupIdMap[oldGroupId]=targetId;groupNameMap[targetId]=currentName;
-  resolvedMemberships.push({...x,id:targetId,groupId:targetId,groupName:currentName,shares,luckyNumbers:lucky});
+  resolvedMemberships.push({...x,id:targetId,groupId:targetId,groupName:currentName,shares,luckyNumbers:lucky,shareExemptions:x.shareExemptions||{}});
  }
  const uniqueResolved=new Map();for(const x of resolvedMemberships){if(uniqueResolved.has(x.groupId)){const a=uniqueResolved.get(x.groupId);if(Number(a.shares)!==Number(x.shares)||a.luckyNumbers.join(',')!==x.luckyNumbers.join(','))throw Error('Two old Group records map to the same current Group with conflicting details. Admin review required.');}else uniqueResolved.set(x.groupId,x);}
  const finalMemberships=[...uniqueResolved.values()];
@@ -398,7 +398,7 @@ $('saveEdit').onclick = async () => {
  const batch=db.batch(),userRef=db.collection('users').doc(ud.id),offlineRef=db.collection('offlineMembers').doc(od.id);
  const userUpdate={name:m.name,phone,memberId:m.memberId,role:'member',status:'active',linkedOfflineMemberId:od.id,linkedAt:serverTime(),offlineLinkPaymentCount:payDocs.length};
  batch.set(userRef,userUpdate,{merge:true});
- for(const x of finalMemberships)batch.set(userRef.collection('memberships').doc(x.groupId),{groupId:x.groupId,groupName:x.groupName,memberId:x.memberId,shares:Number(x.shares),monthlyAmount:Number(x.monthlyAmount||Number(x.shares)*3000),luckyNumbers:x.luckyNumbers.map(String),status:'active',assignedAt:x.assignedAt||serverTime(),assignedBy:auth.currentUser.uid,linkedFromOffline:true},{merge:true});
+ for(const x of finalMemberships)batch.set(userRef.collection('memberships').doc(x.groupId),{groupId:x.groupId,groupName:x.groupName,memberId:x.memberId,shares:Number(x.shares),monthlyAmount:Number(x.monthlyAmount||Number(x.shares)*3000),luckyNumbers:x.luckyNumbers.map(String),shareExemptions:x.shareExemptions||{},status:'active',assignedAt:x.assignedAt||serverTime(),assignedBy:auth.currentUser.uid,linkedFromOffline:true},{merge:true});
  batch.update(offlineRef,{status:'linked',linkedUid:ud.id,linkedAt:serverTime(),linkedPaymentCount:payDocs.length,linkCompleted:true});
  await batch.commit();
  setMsg('linkMsg','SUCCESS: '+m.memberId+' linked to registered account. '+payDocs.length+' payment(s) copied and verified with original receipt numbers. Offline payment archive retained. '+(finalMemberships.length?finalMemberships.length+' Group membership(s) activated.':'Profile remains unassigned; no Group was added.'),true);
