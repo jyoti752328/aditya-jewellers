@@ -3,7 +3,23 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function isAdmin() { return signedIn() && request.auth.uid == 'XfGHOAvHmgaJiMgZcf989LoMQE22'; }
-    function isMemberOf(groupId) { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(groupId)); }
+    function hasLinkedOfflineMembership(groupId) {
+      let userData = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return userData.linkedOfflineMemberId is string
+        && exists(/databases/$(database)/documents/offlineMembers/$(userData.linkedOfflineMemberId))
+        && (
+          (exists(/databases/$(database)/documents/offlineMembers/$(userData.linkedOfflineMemberId)/memberships/$(groupId))
+            && get(/databases/$(database)/documents/offlineMembers/$(userData.linkedOfflineMemberId)/memberships/$(groupId)).data.status != 'inactive')
+          || (get(/databases/$(database)/documents/offlineMembers/$(userData.linkedOfflineMemberId)).data.groupId == groupId
+            && get(/databases/$(database)/documents/offlineMembers/$(userData.linkedOfflineMemberId)).data.status != 'inactive')
+        );
+    }
+    function isMemberOf(groupId) {
+      return signedIn() && (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(groupId))
+        || hasLinkedOfflineMembership(groupId)
+      );
+    }
     function validInviteRedemption(uid, token) {
       return token is string
         && getAfter(/databases/$(database)/documents/memberInvites/$(token)).data.status == 'used'
