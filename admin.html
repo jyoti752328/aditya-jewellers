@@ -511,19 +511,44 @@ function renderTickRegister(){
  if(!gid){root.textContent='Select a Group to view the monthly tick register.';summary.textContent='';return;}
  const g=groups.find(x=>x.id===gid)||{},start=g.schemeStartMonth;
  if(!start){root.textContent='Scheme Start Month is not saved for this Group.';summary.textContent='';return;}
- const months=monthKeysBetween(start,start).concat([]);
  let [yy,mm]=start.split('-').map(Number),keys=[];
  for(let n=0;n<Math.min(20,Number(g.durationMonths||20));n++){keys.push(yy+'-'+String(mm).padStart(2,'0'));mm++;if(mm===13){mm=1;yy++;}}
  const members=memberReportCache.flatMap(m=>m.memberships.filter(a=>a.groupId===gid&&a.status!=='inactive').map(a=>({m,a})));
  const memberByLucky=new Map();
  members.forEach(({m,a})=>(a.luckyNumbers||[]).forEach(raw=>{const key=String(raw).trim();if(key)memberByLucky.set(String(Number(key)),{m,a,lucky:key});}));
  const capacity=Math.max(0,Math.floor(Number(g.capacity||0)));
+ const shareStatus=(m,a,lucky,month)=>{
+  const draw=(a.shareExemptions||{})[String(lucky)];
+  if(draw&&draw.effectiveFromMonth&&String(month)>=String(draw.effectiveFromMonth))return '🏆';
+  const activeNumbers=(a.luckyNumbers||[]).map(String).filter(n=>{const x=(a.shareExemptions||{})[n];return !(x&&x.effectiveFromMonth&&String(month)>=String(x.effectiveFromMonth));}).sort((x,y)=>Number(x)-Number(y));
+  const rank=activeNumbers.findIndex(n=>String(n)===String(lucky))+1;
+  if(rank<=0)return '—';
+  // Payment records belong to the whole membership. Allocate the monthly total
+  // once across its active shares, rather than repeating the full amount on every row.
+  const paid=genuinePaymentMonthAmount(reportPayments,p=>p.memberUid===m.uid&&p.groupId===gid,month,a);
+  const lower=(rank-1)*3000,upper=rank*3000;
+  return paid>=upper?'✓':paid>lower?'◐':'—';
+ };
  let paidCount=0,partialCount=0,unpaidCount=0;
  const monthCounts=Object.fromEntries(keys.map(k=>[k,{paid:0,partial:0,unpaid:0}]));
- members.forEach(({m,a})=>keys.forEach(k=>{const due=monthlyDueForMonth(a,k),paid=genuinePaymentMonthAmount(reportPayments,p=>p.memberUid===m.uid&&p.groupId===gid,k),status=due<=0?'EXEMPT':paid>=due?'✓':paid>0?'◐':'—';if(status==='✓'){paidCount++;monthCounts[k].paid++;}else if(status==='◐'){partialCount++;monthCounts[k].partial++;}else if(status!=='EXEMPT'){unpaidCount++;monthCounts[k].unpaid++;}}));
+ members.forEach(({m,a})=>(a.luckyNumbers||[]).forEach(lucky=>keys.forEach(k=>{
+  const status=shareStatus(m,a,lucky,k),c=monthCounts[k];
+  if(status==='✓'){paidCount++;c.paid++;}
+  else if(status==='◐'){partialCount++;c.partial++;}
+  else if(status==='—'){unpaidCount++;c.unpaid++;}
+ })));
  const head='<th style="position:sticky;left:0;background:#fff;min-width:90px">Lucky No.</th><th style="position:sticky;left:90px;background:#fff;min-width:155px">Member Name</th>'+keys.map(k=>{const [y,m]=k.split('-').map(Number);const label=new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'short',year:'numeric'});return '<th style="min-width:82px;text-align:center">'+label+'</th>';}).join('');
- const body=Array.from({length:capacity},(_,i)=>{const lucky=String(i+1).padStart(2,'0'),entry=memberByLucky.get(String(i+1));if(!entry)return '<tr><td style="position:sticky;left:0;background:#fff;text-align:center"><b>'+lucky+'</b></td><td style="position:sticky;left:90px;background:#fff"></td>'+keys.map(()=>'<td></td>').join('')+'</tr>';const {m,a}=entry,draw=(a.shareExemptions||{})[String(entry.lucky)],isDrawWinner=Boolean(draw&&draw.drawMonth&&draw.effectiveFromMonth),drawFrom=String(draw?.effectiveFromMonth||''),winnerLabel=isDrawWinner?' <span style="color:#a66b12;font-size:10px;font-weight:bold">🏆 DRAW WINNER</span>':'';return '<tr><td style="position:sticky;left:0;background:#fff;text-align:center"><b>'+lucky+(isDrawWinner?' 🏆':'')+'</b></td><td style="position:sticky;left:90px;background:#fff"><b>'+esc(m.name)+'</b>'+winnerLabel+(isDrawWinner?'<small style="display:block;color:#806d62">Draw: '+esc(monthName(draw.drawMonth)||draw.drawMonth)+'</small>':'')+'</td>'+keys.map(k=>{if(isDrawWinner&&k>=drawFrom)return '<td title="Lucky Draw winner — installment exempt from '+esc(drawFrom)+'" style="text-align:center;font-size:17px;font-weight:bold;color:#a66b12">🏆</td>';const due=monthlyDueForMonth(a,k),paid=genuinePaymentMonthAmount(reportPayments,p=>p.memberUid===m.uid&&p.groupId===gid,k),status=due<=0?'EXEMPT':paid>=due?'✓':paid>0?'◐':'—';return '<td style="text-align:center;font-size:19px;font-weight:bold;color:'+(status==='✓'?'#16834b':status==='◐'?'#b07819':status==='EXEMPT'?'#806d62':'#aaa')+'">'+(status==='EXEMPT'?'—':status)+(status==='◐'?'<small style="display:block;font-size:9px">'+money(paid)+'</small>':'')+'</td>';}).join('')+'</tr>';}).join('');
- summary.innerHTML='<div><b>Group:</b> '+esc(g.name||gid)+' • <b>Members:</b> '+members.length+' • <b>Paid months:</b> '+paidCount+' • <b>Partial:</b> '+partialCount+' • <b>Unpaid:</b> '+unpaidCount+'</div><div style="margin-top:8px;padding:10px;background:#fbf8f2;border:1px solid #eadbbd;border-radius:9px"><b>Month-wise Unpaid Count</b>'+keys.map(k=>{const [y,m]=k.split('-').map(Number),label=new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'short',year:'numeric'}),c=monthCounts[k];return '<div style="padding:5px 0;border-bottom:1px solid #eee">'+label+' — <b style="color:#a52828">Unpaid: '+c.unpaid+'</b> • Partial: '+c.partial+' • Paid: '+c.paid+'</div>';}).join('')+'</div>';
+ const body=Array.from({length:capacity},(_,i)=>{
+  const lucky=String(i+1).padStart(2,'0'),entry=memberByLucky.get(String(i+1));
+  if(!entry)return '<tr><td style="position:sticky;left:0;background:#fff;text-align:center"><b>'+lucky+'</b></td><td style="position:sticky;left:90px;background:#fff"></td>'+keys.map(()=>'<td></td>').join('')+'</tr>';
+  const {m,a}=entry,draw=(a.shareExemptions||{})[String(entry.lucky)],isDrawWinner=Boolean(draw&&draw.drawMonth&&draw.effectiveFromMonth),winnerLabel=isDrawWinner?' <span style="color:#a66b12;font-size:10px;font-weight:bold">🏆 DRAW WINNER</span>':'';
+  return '<tr><td style="position:sticky;left:0;background:#fff;text-align:center"><b>'+lucky+(isDrawWinner?' 🏆':'')+'</b></td><td style="position:sticky;left:90px;background:#fff"><b>'+esc(m.name)+'</b>'+winnerLabel+(isDrawWinner?'<small style="display:block;color:#806d62">Draw: '+esc(monthName(draw.drawMonth)||draw.drawMonth)+'</small>':'')+'</td>'+keys.map(k=>{
+   const status=shareStatus(m,a,entry.lucky,k);
+   const color=status==='✓'?'#16834b':status==='◐'?'#b07819':status==='🏆'?'#a66b12':'#aaa';
+   return '<td style="text-align:center;font-size:19px;font-weight:bold;color:'+color+'">'+status+'</td>';
+  }).join('')+'</tr>';
+ }).join('');
+ summary.innerHTML='<div><b>Group:</b> '+esc(g.name||gid)+' • <b>Shares:</b> '+members.reduce((n,x)=>n+(x.a.luckyNumbers||[]).length,0)+' • <b>Paid shares:</b> '+paidCount+' • <b>Partial:</b> '+partialCount+' • <b>Unpaid:</b> '+unpaidCount+'</div><div style="margin-top:8px;padding:10px;background:#fbf8f2;border:1px solid #eadbbd;border-radius:9px"><b>Month-wise Unpaid Count</b>'+keys.map(k=>{const [y,m]=k.split('-').map(Number),label=new Date(y,m-1,1).toLocaleDateString('en-IN',{month:'short',year:'numeric'}),c=monthCounts[k];return '<div style="padding:5px 0;border-bottom:1px solid #eee">'+label+' — <b style="color:#a52828">Unpaid: '+c.unpaid+'</b> • Partial: '+c.partial+' • Paid: '+c.paid+'</div>';}).join('')+'</div>';
  root.innerHTML=capacity?'<table style="border-collapse:collapse;white-space:nowrap;font-size:12px"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table>':'This Group has no saved share capacity.';
 }
 $('viewTickRegister').onclick=async()=>{showReportPanel('tickRegisterPanel');await loadAdminReports();renderTickRegister();};
