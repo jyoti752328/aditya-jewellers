@@ -258,7 +258,8 @@ async function downloadDailyExcel(){
   const csv='\\uFEFF'+data.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Aditya_Jewellers_Day_Book_'+date+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
  }catch(e){alert('Excel export failed: '+(e&&e.message?e.message:String(e)));}finally{b.disabled=false;}
-}\n$('loadDailyRegister').onclick=loadDailyRegister;
+}
+$('loadDailyRegister').onclick=loadDailyRegister;
 $('dailyRegisterDate').addEventListener('change',loadDailyRegister);
 function historyEntryKey(v){return String(v.receiptNo||v.receipt||v.paymentPath||[v.entryType||v.category||'',v.date||v.paymentDate||'',v.memberName||v.partyName||v.person||'',v.amount||'',v.details||''].join('|'));}
 function expenseActionsHtml(v){
