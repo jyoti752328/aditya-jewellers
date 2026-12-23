@@ -649,6 +649,22 @@ async function loadPayments(u,m){
   $('passbookSearch').addEventListener('input',render);
   $('passbookFilter').addEventListener('change',render);
   render();$('paid').textContent=money(total);
+  // Separate Investment Gold Plan passbook; does not alter Gold Kitty totals.
+  try{
+   const [ip,ir]=await Promise.all([
+    db.collection('investmentPayments').where('ownerUid','==',u.uid).get(),
+    db.collection('investmentPaymentRequests').where('ownerUid','==',u.uid).get()
+   ]);
+   const rows=ip.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.isTest!==true).sort((a,b)=>String(b.paymentDate||'').localeCompare(String(a.paymentDate||'')));
+   const reqs=ir.docs.map(d=>d.data()).filter(x=>['pending','rejected'].includes(String(x.status||'').toLowerCase()));
+   const panel=document.createElement('section');panel.className='passbook-row';panel.style.marginTop='18px';
+   const h=document.createElement('h3');h.textContent='Investment Gold Plan — Payment History & Receipts';panel.append(h);
+   const summary=document.createElement('p');summary.className='muted';summary.textContent='Genuine paid: '+money(rows.reduce((n,x)=>n+Number(x.amount||0),0))+' • Confirmed installments: '+rows.length+' • Pending requests: '+reqs.filter(x=>x.status==='pending').length;panel.append(summary);
+   if(!rows.length&&!reqs.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='No Investment Gold Plan payment records yet.';panel.append(empty);}
+   rows.forEach(x=>{const item=document.createElement('div');item.className='row';const title=document.createElement('b');title.textContent=money(x.amount)+' • Installment '+Number(x.monthIndex||0)+'/20';item.append(title);const info=document.createElement('div');info.className='muted';info.textContent=(x.installmentMonth||'Month not recorded')+' • '+(x.paymentDate||'Date not recorded')+' • Receipt '+(x.receiptNo||'—')+' • UTR '+(x.transactionId||'—');item.append(info);const btn=document.createElement('button');btn.type='button';btn.textContent='Print Receipt';btn.onclick=()=>{const w=window.open('','_blank');if(!w){alert('Allow pop-ups to print the receipt.');return;}const lines=['ADITYA JEWELLERS','Investment Gold Plan Payment Receipt','Member: '+(x.memberName||m.name||'Member'),'Amount: '+money(x.amount),'Installment: '+Number(x.monthIndex||0)+'/20','Month: '+(x.installmentMonth||'—'),'Payment Date: '+(x.paymentDate||'—'),'Receipt: '+(x.receiptNo||'—'),'UTR: '+(x.transactionId||'—')];w.document.body.innerText=lines.join('\\n');w.print();};item.append(btn);panel.append(item);});
+   reqs.forEach(x=>{const item=document.createElement('div');item.className='row muted';item.textContent='Installment '+Number(x.monthIndex||0)+'/20 • '+money(x.amount)+' • '+(x.status==='pending'?'Pending Admin Verification':'Rejected — submit a fresh request after checking with Admin');panel.append(item);});
+   root.append(panel);
+  }catch(invErr){console.warn('Investment Gold Plan history could not load:',invErr);}
  }catch(e){root.textContent='Payment history error: '+e.message;}
 }
 
