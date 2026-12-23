@@ -9,7 +9,7 @@
 <h3>📒 Daily Day Book</h3>
 <p class="muted">One date at a time. DR = money paid • CR = money received • Balance = running balance.</p>
 <label for="dailyRegisterDate">Select Date</label><input id="dailyRegisterDate" type="date">
-<button type="button" id="loadDailyRegister">View This Day</button> <button type="button" class="secondary" id="downloadDailyExcel">Download This Day Excel</button><p class="muted">Download an Excel-compatible CSV for the selected date, with opening balance, every receipt/payment, DR/CR totals and closing balance.</p>
+<button type="button" id="loadDailyRegister">View This Day</button> <button type="button" class="secondary" id="downloadDailyExcel">Download This Day Excel</button><p class="muted">Download an Excel-compatible CSV for the selected date, with opening balance, every receipt/payment, DR/CR totals and closing balance.</p><hr><h4>Monthly Day Book Export</h4><label for="dailyRegisterMonth">Select Month</label><input id="dailyRegisterMonth" type="month"><button type="button" class="secondary" id="downloadMonthlyExcel">Download Full Month Excel</button><p class="muted">Monthly report includes opening balance, date-wise totals, all transaction details, and month closing balance. Open the downloaded CSV in Excel or Google Sheets.</p>
 <div id="dailyRegisterSummary" class="status">Select a date to view its account.</div>
 <div style="overflow-x:auto"><table id="dailyRegisterTable" style="width:100%;border-collapse:collapse;min-width:430px"><thead><tr style="background:#f5f0e7"><th style="padding:10px;text-align:left">Particulars</th><th style="padding:10px;text-align:right">DR (Paid)</th><th style="padding:10px;text-align:right">CR (Received)</th><th style="padding:10px;text-align:right">Balance</th></tr></thead><tbody id="dailyRegisterRows"></tbody></table></div>
 <p class="muted">Balance starts with the opening balance, updates after every DR / CR entry, and ends at the closing balance. Genuine entries only; test entries are excluded.</p>
@@ -258,6 +258,38 @@ async function downloadDailyExcel(){
   const csv='\\uFEFF'+data.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Aditya_Jewellers_Day_Book_'+date+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
  }catch(e){alert('Excel export failed: '+(e&&e.message?e.message:String(e)));}finally{b.disabled=false;}
+}
+$('dailyRegisterMonth').value=today().slice(0,7);
+$('downloadMonthlyExcel').onclick=downloadMonthlyExcel;
+async function downloadMonthlyExcel(){
+ const b=$('downloadMonthlyExcel'),month=$('dailyRegisterMonth').value;
+ if(!month){alert('Please select a month first.');return;}
+ b.disabled=true;
+ try{
+  const start=month+'-01',parts=month.split('-').map(Number),lastDay=new Date(parts[0],parts[1],0).getDate(),end=month+'-'+String(lastDay).padStart(2,'0');
+  const [d,p,o,e,settingSnap]=await Promise.all([db.collection('dayBookEntries').get(),db.collection('payments').get(),db.collection('offlinePayments').get(),db.collection('dailyExpenses').get(),db.collection('schemeSettings').doc('dayBookCash').get()]);
+  const canonical=d.docs.map(x=>({id:x.id,...x.data()})),seen=new Set(canonical.map(historyEntryKey));
+  for(const snap of [p,o])for(const doc of snap.docs){const v=doc.data(),row={...v,entryType:'Group Installment',date:v.paymentDate||v.date||'',paymentPath:doc.ref.path};const key=historyEntryKey(row);if(!seen.has(key)){canonical.push(row);seen.add(key);}}
+  for(const doc of e.docs){const v=doc.data(),row={...v,entryType:'Expense',date:v.date||'',details:v.details||v.category||'Business Expense'};const mirrored=canonical.some(x=>(x.entryType||x.category)==='Expense'&&x.date===row.date&&Number(x.amount)===Number(row.amount)&&String(x.paymentMode||'').toLowerCase()===String(row.paymentMode||'').toLowerCase()&&String(x.details||'').startsWith(String(row.category||'')+' — '));if(!mirrored)canonical.push(row);}
+  const setting=settingSnap.exists?settingSnap.data():{};
+  const rows=canonical.filter(v=>!v.isTest&&String(v.date||v.paymentDate||'').slice(0,10)<=end&&(isIncomingEntry(v)||isOutgoingEntry(v))).sort((a,b)=>String(a.date||a.paymentDate||'').localeCompare(String(b.date||b.paymentDate||''))||Number(a.createdAt?.seconds||0)-Number(b.createdAt?.seconds||0));
+  let opening=Number(setting.openingCash||0)+Number(setting.openingBank||0);
+  rows.forEach(v=>{const dt=String(v.date||v.paymentDate||'').slice(0,10);if(dt<start){const amount=Number(v.amount||0);opening+=isIncomingEntry(v)?amount:-amount;}});
+  const monthly=rows.filter(v=>String(v.date||v.paymentDate||'').slice(0,10)>=start&&String(v.date||v.paymentDate||'').slice(0,10)<=end);
+  let balance=opening,totalCR=0,totalDR=0;const dayTotals={};const typeTotals={};
+  const data=[['ADITYA JEWELLERS — MONTHLY DAY BOOK'],['Report Month',month],['Period',start+' to '+end],['Opening Balance',opening],[],['DAILY SUMMARY'],['Date','Total Received (CR)','Total Paid (DR)','Net Movement','Closing Balance']];
+  for(let day=1;day<=lastDay;day++){const date=month+'-'+String(day).padStart(2,'0');let cr=0,dr=0;monthly.filter(v=>String(v.date||v.paymentDate||'').slice(0,10)===date).forEach(v=>{const amt=Number(v.amount||0);if(isIncomingEntry(v))cr+=amt;else if(isOutgoingEntry(v))dr+=amt;});if(cr||dr){balance+=cr-dr;dayTotals[date]={cr,dr,balance};data.push([date,cr,dr,cr-dr,balance]);}}
+  const monthClose=balance;
+  monthly.forEach(v=>{const amt=Number(v.amount||0),incoming=isIncomingEntry(v),type=v.entryType||v.category||'Other';if(incoming)totalCR+=amt;else totalDR+=amt;typeTotals[type]??={cr:0,dr:0,count:0};typeTotals[type][incoming?'cr':'dr']+=amt;typeTotals[type].count++;});
+  data.push([],['MONTH SUMMARY'],['Opening Balance',opening],['Total Received (CR)',totalCR],['Total Paid (DR)',totalDR],['Net Movement',totalCR-totalDR],['Closing Balance',monthClose],['Total Transactions',monthly.length],[],['CATEGORY SUMMARY'],['Entry Type','Transactions','Received (CR)','Paid (DR)']);
+  Object.keys(typeTotals).sort().forEach(type=>data.push([type,typeTotals[type].count,typeTotals[type].cr,typeTotals[type].dr]));
+  data.push([],['ALL TRANSACTION DETAILS'],['Date','Entry Type','Member / Party / Details','Mobile','Group / Plan','Receipt / UTR / Reference','Payment Mode','DR (Paid)','CR (Received)','Running Balance']);
+  balance=opening;
+  monthly.forEach(v=>{const date=String(v.date||v.paymentDate||'').slice(0,10),amount=Number(v.amount||0),incoming=isIncomingEntry(v),dr=incoming?0:amount,cr=incoming?amount:0;balance+=cr-dr;data.push([date,v.entryType||v.category||'Entry',v.memberName||v.partyName||v.person||v.details||'',v.phone||'',v.groupName||v.group||v.planId||'',v.receiptNo||v.receipt||v.transactionId||v.reference||'',v.paymentMode||'',dr,cr,balance]);});
+  data.push([],['HOW TO READ THIS REPORT'],['CR = Money received by the business. DR = Money paid by the business.'],['Opening Balance = balance before the first day of this month.'],['Closing Balance = Opening Balance + Total CR - Total DR.'],['Test entries are excluded. Investment Plan and Gold Kitty receipts are shown by their entry type.']);
+  const csv='\\uFEFF'+data.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Aditya_Jewellers_Monthly_Day_Book_'+month+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ }catch(e){alert('Monthly Excel export failed: '+(e&&e.message?e.message:String(e)));}finally{b.disabled=false;}
 }
 $('loadDailyRegister').onclick=loadDailyRegister;
 $('dailyRegisterDate').addEventListener('change',loadDailyRegister);
