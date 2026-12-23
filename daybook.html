@@ -9,7 +9,7 @@
 <h3>📒 Daily Day Book</h3>
 <p class="muted">One date at a time. DR = money paid • CR = money received • Balance = running balance.</p>
 <label for="dailyRegisterDate">Select Date</label><input id="dailyRegisterDate" type="date">
-<button type="button" id="loadDailyRegister">View This Day</button>
+<button type="button" id="loadDailyRegister">View This Day</button> <button type="button" class="secondary" id="downloadDailyExcel">Download This Day Excel</button><p class="muted">Download an Excel-compatible CSV for the selected date, with opening balance, every receipt/payment, DR/CR totals and closing balance.</p>
 <div id="dailyRegisterSummary" class="status">Select a date to view its account.</div>
 <div style="overflow-x:auto"><table id="dailyRegisterTable" style="width:100%;border-collapse:collapse;min-width:430px"><thead><tr style="background:#f5f0e7"><th style="padding:10px;text-align:left">Particulars</th><th style="padding:10px;text-align:right">DR (Paid)</th><th style="padding:10px;text-align:right">CR (Received)</th><th style="padding:10px;text-align:right">Balance</th></tr></thead><tbody id="dailyRegisterRows"></tbody></table></div>
 <p class="muted">Balance starts with the opening balance, updates after every DR / CR entry, and ends at the closing balance. Genuine entries only; test entries are excluded.</p>
@@ -237,7 +237,28 @@ $('dailyRegisterRows').addEventListener('click',async e=>{
  const edit=e.target.closest('[data-daily-edit]');if(edit){const v=window.dailyRegisterActionRows?.[Number(edit.dataset.dailyEdit)];if(!v)return;const t=v.entryType||v.category||'';if(t==='Expense')return window.editExpenseEntry?.(v.id,v.dailyExpensePath||'');if(['DR','CR','Lent','Loan Repaid','Other Received','Jewellery Purchase','Jewellery Sale','Advance Received','Other Payment'].includes(t))return window.editPartyEntry?.(v.id,v.otherAccountPath||'');alert('Member installment editing is handled from its payment record.');return;}
  const del=e.target.closest('[data-daily-delete]');if(del){const v=window.dailyRegisterActionRows?.[Number(del.dataset.dailyDelete)];if(!v)return;const t=v.entryType||v.category||'';if(t==='Expense')return window.deleteExpenseEntry?.(v.id,v.dailyExpensePath||'');if(['DR','CR','Lent','Loan Repaid','Other Received','Jewellery Purchase','Jewellery Sale','Advance Received','Other Payment'].includes(t))return window.deletePartyEntry?.(v.id,v.otherAccountPath||'');alert('Member installment deletion is handled from its payment record.');}
 });
-$('loadDailyRegister').onclick=loadDailyRegister;
+$('downloadDailyExcel').onclick=downloadDailyExcel;
+async function downloadDailyExcel(){
+ const b=$('downloadDailyExcel'),date=$('dailyRegisterDate').value;
+ if(!date){alert('Please select a date first.');return;}
+ b.disabled=true;
+ try{
+  const [d,p,o,e,settingSnap]=await Promise.all([db.collection('dayBookEntries').get(),db.collection('payments').get(),db.collection('offlinePayments').get(),db.collection('dailyExpenses').get(),db.collection('schemeSettings').doc('dayBookCash').get()]);
+  const canonical=d.docs.map(x=>({id:x.id,...x.data()})),seen=new Set(canonical.map(historyEntryKey));
+  for(const snap of [p,o])for(const doc of snap.docs){const v=doc.data(),row={...v,entryType:'Group Installment',date:v.paymentDate||v.date||'',paymentPath:doc.ref.path};const key=historyEntryKey(row);if(!seen.has(key)){canonical.push(row);seen.add(key);}}
+  for(const doc of e.docs){const v=doc.data(),row={...v,entryType:'Expense',date:v.date||'',details:v.details||v.category||'Business Expense'};const mirrored=canonical.some(x=>(x.entryType||x.category)==='Expense'&&x.date===row.date&&Number(x.amount)===Number(row.amount)&&String(x.paymentMode||'').toLowerCase()===String(row.paymentMode||'').toLowerCase()&&String(x.details||'').startsWith(String(row.category||'')+' — '));if(!mirrored)canonical.push(row);}
+  const setting=settingSnap.exists?settingSnap.data():{};
+  const rows=canonical.filter(v=>!v.isTest&&String(v.date||v.paymentDate||'').slice(0,10)<=date&&(isIncomingEntry(v)||isOutgoingEntry(v))).sort((a,b)=>String(a.date||a.paymentDate||'').localeCompare(String(b.date||b.paymentDate||''))||String(a.createdAt?.seconds||0).localeCompare(String(b.createdAt?.seconds||0)));
+  let opening=Number(setting.openingCash||0)+Number(setting.openingBank||0),credit=0,debit=0;
+  rows.forEach(v=>{const dt=String(v.date||v.paymentDate||'').slice(0,10),amt=Number(v.amount||0);if(dt<date)opening+=isIncomingEntry(v)?amt:-amt;});
+  let balance=opening;const data=[['ADITYA JEWELLERS — DAILY DAY BOOK'],['Selected Date',date],['Opening Balance',opening],[],['Date','Entry Type','Member / Party / Details','Group / Plan','Receipt / UTR / Reference','Payment Mode','DR (Paid)','CR (Received)','Running Balance']];
+  const dayRows=rows.filter(v=>String(v.date||v.paymentDate||'').slice(0,10)===date);
+  dayRows.forEach(v=>{const amount=Number(v.amount||0),incoming=isIncomingEntry(v),dr=incoming?0:amount,cr=incoming?amount:0;balance+=cr-dr;credit+=cr;debit+=dr;data.push([date,v.entryType||v.category||'Entry',v.memberName||v.partyName||v.person||v.details||'',v.groupName||v.group||v.planId||'',v.receiptNo||v.receipt||v.transactionId||v.reference||'',v.paymentMode||'',dr,cr,balance]);});
+  data.push([],['Daily Summary'],['Opening Balance',opening],['Total Received (CR)',credit],['Total Paid (DR)',debit],['Closing Balance',balance],[],['Notes'],['CR = Money received; DR = Money paid. Test entries are excluded. Investment Plan and Gold Kitty collections appear as separate entry types.']);
+  const csv='\\uFEFF'+data.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Aditya_Jewellers_Day_Book_'+date+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ }catch(e){alert('Excel export failed: '+(e&&e.message?e.message:String(e)));}finally{b.disabled=false;}
+}\n$('loadDailyRegister').onclick=loadDailyRegister;
 $('dailyRegisterDate').addEventListener('change',loadDailyRegister);
 function historyEntryKey(v){return String(v.receiptNo||v.receipt||v.paymentPath||[v.entryType||v.category||'',v.date||v.paymentDate||'',v.memberName||v.partyName||v.person||'',v.amount||'',v.details||''].join('|'));}
 function expenseActionsHtml(v){
