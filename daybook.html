@@ -384,7 +384,7 @@ async function loadPersonLedger(){try{
  const matches=v=>[v.partyName,v.person].some(x=>String(x||'').toLowerCase().includes(q));
  const partyTypes=['DR','CR','Lent','Loan Repaid','Other Received','Jewellery Purchase','Jewellery Sale','Advance Received','Other Payment','Opening Balance','Loan Given','Loan Returned'];
  const rows=[],seen=new Set();
- for(const doc of pa.docs){const v={id:doc.id,...doc.data()};if(!matches(v))continue;rows.push(v);seen.add(historyEntryKey(v));}
+ for(const doc of pa.docs){const v={id:doc.id,...doc.data()},mirror=d.docs.find(x=>historyEntryKey({id:x.id,...x.data()})===historyEntryKey(v));if(!matches(v))continue;if(mirror){v.id=mirror.id;v.otherAccountPath=doc.ref.path;}rows.push(v);seen.add(historyEntryKey(v));}
  for(const doc of d.docs){const v={id:doc.id,...doc.data()},t=v.entryType||v.category||'';if(!partyTypes.includes(t)||!matches(v))continue;const key=historyEntryKey(v);if(!seen.has(key)){rows.push(v);seen.add(key);}}
  rows.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
  let netReceivable=0,drTotal=0,crTotal=0;
