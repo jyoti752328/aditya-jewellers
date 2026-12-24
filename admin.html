@@ -328,7 +328,7 @@ document.getElementById('members').addEventListener('click',async ev=>{
   if(!confirm(promptText))return;
   membershipAction.disabled=true;
   try{
-   const collection=source==='registered'?'users':'offlineMembers',ref=db.collection(collection).doc(uid).collection('memberships').doc(groupId),snap=await ref.get();
+   const collection=source==='registered'?'users':'offlineMembers',ownerId=source==='offline'?uid.replace(/^offline:/,''):uid,ref=db.collection(collection).doc(ownerId).collection('memberships').doc(groupId),snap=await ref.get();
    if(!snap.exists)throw Error('Group membership record not found.');
    const now=new Date().toISOString(),entry={action:cancelling?'cancelled':'reactivated',at:now,adminUid:auth.currentUser.uid,...(cancelling?{effectiveFromMonth:effectiveMonth}:{})};
    await ref.update({status:cancelling?'inactive':'active',schemeStatus:cancelling?'cancelled':'active',...(cancelling?{cancelledAt:now,cancelledBy:auth.currentUser.uid,cancelledFromMonth:effectiveMonth}:{reactivatedAt:now,reactivatedBy:auth.currentUser.uid}),cancellationHistory:firebase.firestore.FieldValue.arrayUnion(entry),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:auth.currentUser.uid});
