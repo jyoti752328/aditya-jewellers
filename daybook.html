@@ -359,6 +359,13 @@ $('historyRows').addEventListener('click',async e=>{
  if(type==='expense'){if(edit)await editExpenseEntry(id,path);else await deleteExpenseEntry(id,path);}
  else if(type==='party'){if(!path){alert('This older party entry is not safely linked to its Person Ledger record, so it cannot be edited/deleted here.');return;}if(edit)await editPartyEntry(id,path);else await deletePartyEntry(id,path);}
 });
+$('ledgerRows').addEventListener('click',async e=>{
+ const edit=e.target.closest('[data-history-edit]'),del=e.target.closest('[data-history-delete]'),btn=edit||del;if(!btn)return;
+ const type=btn.dataset.historyEdit||btn.dataset.historyDelete,id=btn.dataset.entryId,path=btn.dataset.linkedPath||'';
+ if(!id){alert('Entry ID is missing. Please refresh the person ledger.');return;}
+ if(type==='expense'){if(edit)await editExpenseEntry(id,path);else await deleteExpenseEntry(id,path);}
+ else if(type==='party'){if(!path){alert('This party entry is not safely linked to its ledger record, so it cannot be edited/deleted here.');return;}if(edit)await editPartyEntry(id,path);else await deletePartyEntry(id,path);}
+});
 async function loadDayBookHistory(){try{
  const [d,p,o,e,pa]=await Promise.all([db.collection('dayBookEntries').get(),db.collection('payments').get(),db.collection('offlinePayments').get(),db.collection('dailyExpenses').get(),db.collection('otherAccounts').get()]);
  const canonical=d.docs.map(x=>({id:x.id,...x.data()}));const seen=new Set(canonical.map(historyEntryKey));
