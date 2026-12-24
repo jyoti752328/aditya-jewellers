@@ -315,13 +315,13 @@ document.getElementById('members').addEventListener('click',async ev=>{
   if(cancelling){
    const groupSettings=groups.find(g=>g.id===groupId)||{},start=String(groupSettings.schemeStartMonth||'');
    const today=new Date(),current=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0');
-   const months=/^\\d{4}-\\d{2}$/.test(start)?monthKeysBetween(start,current).slice(0,20):[];
+   const months=/^\d{4}-\d{2}$/.test(start)?monthKeysBetween(start,current).slice(0,20):[];
    const memberPayments=(member.paymentRecords||[]).filter(p=>!p.isTest&&String(p.groupId||'')===String(groupId));
    const firstUnpaid=months.find(month=>genuinePaymentMonthAmount(memberPayments,()=>true,month,group)<monthlyDueForMonth(group,month)-0.001)||current;
-   const answer=prompt('Scheme cancellation effective month (YYYY-MM). First unpaid month: '+firstUnpaid+'\\nEarlier unpaid installments will remain pending. Enter the month from which future installments should stop:',firstUnpaid);
+   const answer=prompt('Scheme cancellation effective month (YYYY-MM). First unpaid month: '+firstUnpaid+'\nEarlier unpaid installments will remain pending. Enter the month from which future installments should stop:',firstUnpaid);
    if(answer===null)return;
    effectiveMonth=String(answer).trim();
-   if(!/^\\d{4}-(0[1-9]|1[0-2])$/.test(effectiveMonth)){alert('Enter month in YYYY-MM format, for example 2027-03.');return;}
+   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(effectiveMonth)){alert('Enter month in YYYY-MM format, for example 2027-03.');return;}
    if(months.length&&effectiveMonth<start){alert('Cancellation month cannot be before the Group scheme start month '+start+'.');return;}
   }
   const promptText=cancelling?'Cancel '+(member.name||'this member')+' from '+(group.groupName||groupId)+' effective '+monthName(effectiveMonth)+'? Earlier unpaid installments remain pending. Installments from this month onward will stop appearing in Pending / Overdue collection. Existing payments, receipts, draw details and ledger history will remain unchanged.':'Reactivate '+(member.name||'this member')+' in '+(group.groupName||groupId)+'? Future installments will be included in collection calculations again. Existing payments and receipts will remain unchanged.';
