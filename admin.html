@@ -974,12 +974,34 @@ async function loadAdminCouponRecords(){
   rows.sort((a,b)=>String(b.month||'').localeCompare(String(a.month||''))||String(a.groupName||a.groupId||'').localeCompare(String(b.groupName||b.groupId||''))||Number(a.couponNo||0)-Number(b.couponNo||0));
   if(!rows.length){status.textContent='No published coupon records found.';return;}
   status.textContent=rows.length+' published coupon record(s).';
+  const groupsMap=new Map();
   rows.forEach(row=>{
-   const card=document.createElement('div');card.className='item';
-   const heading=document.createElement('b');heading.textContent=(row.groupName||row.groupId||'Group not recorded')+' • '+(row.month||'Month not recorded')+' • Coupon '+(row.couponNo||'—');
-   const details=document.createElement('div');
-   details.textContent='Member: '+(row.memberName||'Name not recorded')+' • Member ID: '+(row.memberId||'Not recorded')+' • Lucky Number: '+(row.luckyNumber||'—')+' • Value: ₹'+Number(row.amount||500).toLocaleString('en-IN');
-   card.append(heading,details);root.append(card);
+   const key=(row.groupName||row.groupId||'Group')+'|'+(row.month||'');
+   if(!groupsMap.has(key))groupsMap.set(key,[]);
+   groupsMap.get(key).push(row);
+  });
+  groupsMap.forEach((items,key)=>{
+   const parts=key.split('|'),monthParts=String(parts[1]||'').split('-');
+   const monthLabel=monthParts.length===2?new Date(Number(monthParts[0]),Number(monthParts[1])-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'}):(parts[1]||'Month not recorded');
+   const section=document.createElement('section');section.className='item';
+   section.style.cssText='margin:12px 0;padding:14px;border:1px solid #eadfc9;border-radius:14px;background:#fffdf8';
+   const heading=document.createElement('h3');heading.style.cssText='margin:0 0 12px;color:#80632f;font-size:16px';
+   heading.textContent=parts[0]+' • '+monthLabel;section.append(heading);
+   items.sort((a,b)=>Number(a.couponNo||0)-Number(b.couponNo||0));
+   items.forEach(row=>{
+    const card=document.createElement('div');
+    card.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;margin:8px 0;border:1px solid #eee4d2;border-radius:11px;background:#fff';
+    const info=document.createElement('div');info.style.minWidth='0';
+    const name=document.createElement('div');name.style.cssText='font-weight:700;color:#493526;font-size:15px';
+    name.textContent=(row.memberName||'Name not recorded')+' • Coupon '+(row.couponNo||'—');
+    const lucky=document.createElement('div');lucky.style.cssText='font-size:13px;color:#75664f;margin-top:4px';
+    lucky.textContent='Lucky Number: '+(row.luckyNumber||'—');
+    info.append(name,lucky);
+    const prize=document.createElement('div');prize.style.cssText='flex-shrink:0;text-align:center;background:#fbf0d2;color:#795a20;border-radius:9px;padding:8px 10px;font-weight:700;font-size:14px';
+    prize.textContent='₹'+Number(row.amount||500).toLocaleString('en-IN');
+    card.append(info,prize);section.append(card);
+   });
+   root.append(section);
   });
  }catch(error){status.textContent='Could not load coupon records: '+(error.message||String(error));}
 }
