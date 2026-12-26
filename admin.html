@@ -902,4 +902,61 @@ $('logout').onclick=async()=>{await auth.signOut();location.href='index.html';};
  document.querySelectorAll('[data-home]').forEach(b=>b.addEventListener('click',showHome));
  window.addEventListener('popstate',showHome);
 })();
-</script></body></html>
+</script>
+<script>
+/* AJ_COUPON_CAPTURE_HANDLER_V1 */
+document.addEventListener('click', async function(event){
+ const button=event.target&&event.target.closest?event.target.closest('#publishCoupons'):null;
+ if(!button)return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ const status=document.getElementById('cmsg');
+ const say=function(message){if(status)status.textContent=message;};
+ const original=button.textContent;
+ button.disabled=true;
+ button.textContent='Publishing…';
+ try{
+  say('Coupon request started. Checking Admin session…');
+  if(!auth.currentUser||auth.currentUser.uid!==ADMIN_UID)throw new Error('Admin session is not active. Please sign in again.');
+  const gid=document.getElementById('couponGroup').value;
+  const month=document.getElementById('couponMonth').value;
+  const nums=document.getElementById('couponNums').value.split(',').map(function(x){return x.trim();}).filter(Boolean);
+  if(!gid||!month)throw new Error('Select a Group and month.');
+  if(nums.length!==4||new Set(nums).size!==4||nums.some(function(x){return !/^[0-9]+$/.test(x);}))throw new Error('Enter exactly four different numeric Lucky Numbers separated by commas.');
+  const group=groups.find(function(g){return g.id===gid;});
+  if(!group)throw new Error('Group list is not ready. Refresh the Admin page.');
+  const refs=nums.map(function(_,i){return db.collection('coupons').doc(gid+'_'+month+'_'+(i+1));});
+  const existing=await Promise.all(refs.map(function(ref){return ref.get();}));
+  if(existing.some(function(doc){return doc.exists;}))throw new Error('Coupons already exist for this Group and month. Refresh published results; no duplicates created.');
+  const members=[];
+  for(let i=0;i<nums.length;i++){
+   say('Checking Lucky Number '+nums[i]+' ('+(i+1)+'/4)…');
+   members.push(await memberForLucky(gid,nums[i]));
+  }
+  say('All four members found. Saving four coupons…');
+  const batch=db.batch();
+  members.forEach(function(member,i){
+   const profile=member.profile||member;
+   const membership=member.membership||{};
+   batch.set(refs[i],{
+    groupId:gid,groupName:group.name||gid,month:month,couponNo:i+1,
+    luckyNumber:nums[i],memberUid:member.uid,
+    memberName:profile.name||profile.memberName||profile.fullName||'Member',
+    memberId:membership.memberId||profile.memberId||'',
+    amount:500,publishedAt:firebase.firestore.FieldValue.serverTimestamp(),
+    publishedBy:auth.currentUser.uid
+   });
+  });
+  await batch.commit();
+  say('SUCCESS: Four ₹500 coupons published for '+(group.name||gid)+'.');
+ }catch(error){
+  console.error('Coupon publish handler error:',error);
+  say('Coupon publishing failed: '+(error.code?error.code+' — ':'')+(error.message||String(error)));
+ }finally{
+  button.disabled=false;
+  button.textContent=original;
+ }
+},true);
+</script>
+
+</body></html>
