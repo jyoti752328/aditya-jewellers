@@ -827,10 +827,37 @@ async function loadResults(collection,target){
    return;
   }
 
+  const groupsMap=new Map();
   all.forEach(x=>{
-   const d=document.createElement('div');d.className='item';
-   d.textContent=`${x.groupName||x.groupId} • ${x.month} • Coupon ${x.couponNo} • ${x.memberName||'-'} • Member ID ${x.memberId||'-'} • Lucky No. ${x.luckyNumber||'-'} • ₹${x.amount||500}`;
-   root.append(d);
+   const key=(x.groupName||x.groupId||'Group')+'|'+(x.month||'');
+   if(!groupsMap.has(key))groupsMap.set(key,[]);
+   groupsMap.get(key).push(x);
+  });
+  groupsMap.forEach((rows,key)=>{
+   const section=document.createElement('section');section.className='item';
+   section.style.cssText='margin:12px 0;padding:14px;border:1px solid #eadfc9;border-radius:14px;background:#fffdf8';
+   const parts=key.split('|');
+   const heading=document.createElement('h3');
+   heading.style.cssText='margin:0 0 12px;color:#80632f;font-size:16px';
+   const monthParts=String(parts[1]||'').split('-');
+   const monthLabel=monthParts.length===2?new Date(Number(monthParts[0]),Number(monthParts[1])-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'}):(parts[1]||'Month not recorded');
+   heading.textContent=parts[0]+' • '+monthLabel;
+   section.append(heading);
+   rows.sort((a,b)=>Number(a.couponNo||0)-Number(b.couponNo||0));
+   rows.forEach(x=>{
+    const card=document.createElement('div');
+    card.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;margin:8px 0;border:1px solid #eee4d2;border-radius:11px;background:#fff';
+    const info=document.createElement('div');info.style.minWidth='0';
+    const name=document.createElement('div');name.style.cssText='font-weight:700;color:#493526;font-size:15px';
+    name.textContent=x.memberName||'Member';
+    const lucky=document.createElement('div');lucky.style.cssText='font-size:13px;color:#75664f;margin-top:4px';
+    lucky.textContent='Lucky Number: '+(x.luckyNumber||'—');
+    info.append(name,lucky);
+    const prize=document.createElement('div');prize.style.cssText='flex-shrink:0;text-align:center;background:#fbf0d2;color:#795a20;border-radius:9px;padding:8px 10px;font-weight:700;font-size:14px';
+    prize.textContent='₹'+Number(x.amount||500).toLocaleString('en-IN');
+    card.append(info,prize);section.append(card);
+   });
+   root.append(section);
   });
  }catch(e){$(target).textContent='Could not load results: '+e.message;}
 }
