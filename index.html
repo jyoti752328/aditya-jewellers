@@ -17,7 +17,7 @@
 <main class="wrap">
 <section class="card"><h2>New Customer Registration</h2><p class="muted">Register with your mobile number and create your own password. OTP verification is required for new registrations. Future logins use your mobile number and password. After OTP verification, your registration is saved for matching with an existing offline member record or Admin approval. Existing Member ID, Group, Lucky Number and payment history must be preserved when linked.</p>
 <input id="regName" placeholder="Full name" autocomplete="name"><input id="regPhone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel"><div id="recaptcha-container"></div><button type="button" id="sendOtp">Send OTP</button><input id="regOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" autocomplete="one-time-code"><button type="button" id="verifyOtp">Verify OTP</button><div class="otp-feedback" id="otpStatus" role="status" aria-live="polite">Step 1: Tick “I’m not a robot” below. After verification, tap “Send OTP”.</div><input id="regPassword" type="password" placeholder="Create password (minimum 6 characters)" autocomplete="new-password" disabled><input id="regConfirm" type="password" placeholder="Confirm password" autocomplete="new-password" disabled><button id="register" disabled>Create Account</button><p class="status" id="regMsg"></p></section>
-<section class="card"><h2>Member Login</h2><input id="loginId" inputmode="numeric" maxlength="10" placeholder="10-digit registered mobile number" autocomplete="username"><input id="loginPass" type="password" placeholder="Password" autocomplete="current-password"><button id="login">Login</button><p class="status" id="msg"></p></section><section class="card" id="support"><h2>Contact Us / Customer Support</h2><p class="muted">Need help with registration, login, payments or your membership? Contact Aditya Jewellers customer support.</p><p class="status">Call or WhatsApp us at <strong>9311299193</strong>.</p><p><a href="tel:+919311299193" style="display:inline-block;background:#c69b49;color:#35101b;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold;margin:5px">Call Customer Support</a><a href="https://wa.me/919311299193?text=Hello%20Aditya%20Jewellers%20Customer%20Support" target="_blank" rel="noopener" style="display:inline-block;background:#1f9d58;color:white;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold;margin:5px">WhatsApp Us</a></p></section></main>
+<section class="card"><h2>Member Login</h2><input id="loginId" inputmode="numeric" maxlength="10" placeholder="10-digit registered mobile number" autocomplete="username"><input id="loginPass" type="password" placeholder="Password" autocomplete="current-password"><button id="login">Login</button><button type="button" id="forgotPasswordToggle" style="background:transparent;color:#8a632b;text-decoration:underline;padding:8px;margin:2px 0">Forgot Password?</button><div id="forgotPasswordPanel" class="hidden" style="margin-top:8px;padding:12px;background:#fbf4e7;border:1px solid #eadbbd;border-radius:10px"><p class="muted">Enter your registered mobile number. Your request will be sent to Aditya Jewellers Admin for identity verification.</p><input id="resetPhone" inputmode="numeric" maxlength="10" placeholder="10-digit registered mobile number" autocomplete="tel"><button type="button" id="submitPasswordReset">Send Reset Request</button><p class="status" id="resetMsg" role="status" aria-live="polite"></p></div><p class="status" id="msg"></p></section><section class="card" id="support"><h2>Contact Us / Customer Support</h2><p class="muted">Need help with registration, login, payments or your membership? Contact Aditya Jewellers customer support.</p><p class="status">Call or WhatsApp us at <strong>9311299193</strong>.</p><p><a href="tel:+919311299193" style="display:inline-block;background:#c69b49;color:#35101b;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold;margin:5px">Call Customer Support</a><a href="https://wa.me/919311299193?text=Hello%20Aditya%20Jewellers%20Customer%20Support" target="_blank" rel="noopener" style="display:inline-block;background:#1f9d58;color:white;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold;margin:5px">WhatsApp Us</a></p></section></main>
 <div id="ajInstallModal" role="dialog" aria-modal="true" aria-labelledby="ajInstallTitle">
  <div class="aj-install-card">
   <div class="aj-install-mark">AJ</div>
@@ -108,6 +108,30 @@ $("register").onclick=async()=>{const b=$("register");b.disabled=true;try{
  await registeredUser.reload();
  location.href="member.html";
  }catch(e){$("regMsg").textContent="Registration failed: "+(e.code?e.code+" — ":"")+e.message;if(verifiedPhoneUser&&verifiedPhoneUser.email){$("regMsg").textContent+=" Your verified account may already be linked; do not repeat registration. Contact Admin for help.";}}finally{b.disabled=false;}};
+
+
+$("forgotPasswordToggle").onclick=()=>{
+ const panel=$("forgotPasswordPanel");
+ panel.classList.toggle("hidden");
+ if(!panel.classList.contains("hidden")){
+  const entered=$("loginId").value.trim();
+  if(/^\\d{10}$/.test(entered))$("resetPhone").value=entered;
+  $("resetMsg").textContent="";
+  $("resetPhone").focus();
+ }
+};
+$("submitPasswordReset").onclick=async()=>{
+ const b=$("submitPasswordReset"),phone=$("resetPhone").value.trim();
+ if(!/^\\d{10}$/.test(phone)){$("resetMsg").textContent="Enter your registered 10-digit mobile number.";return;}
+ b.disabled=true;b.textContent="Sending…";$("resetMsg").textContent="Submitting your request…";
+ try{
+  await functions.httpsCallable("requestPasswordReset")({phone});
+  $("resetMsg").textContent="If this number is registered, your reset request has been sent to Admin. Please contact customer support to verify your identity and receive the temporary password.";
+ }catch(e){
+  $("resetMsg").textContent="Could not submit the request right now. Please contact customer support at 9311299193.";
+  console.error("Password reset request:",e);
+ }finally{b.disabled=false;b.textContent="Send Reset Request";}
+};
 
 $("login").onclick=async()=>{$("msg").textContent="Signing in…";try{
  const id=$("loginId").value.trim(),pw=$("loginPass").value;if(!/^\d{10}$/.test(id)||!pw)throw Error("Enter your registered 10-digit mobile number and password.");
