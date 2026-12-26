@@ -838,7 +838,7 @@ $('publishCoupons').onclick=async()=>{
   const gid=$('couponGroup').value,month=$('couponMonth').value;
   const nums=$('couponNums').value.split(',').map(x=>x.trim()).filter(Boolean);
   if(!gid||!month)throw Error('Please select a Group and month.');
-  if(nums.length!==4||new Set(nums).size!==4||nums.some(x=>!/^\\d+$/.test(x)))throw Error('Enter exactly four different numeric Lucky Numbers separated by commas.');
+  if(nums.length!==4||new Set(nums).size!==4||nums.some(x=>!/^[0-9]+$/.test(x)))throw Error('Enter exactly four different numeric Lucky Numbers separated by commas.');
   const g=groups.find(x=>x.id===gid);
   if(!g)throw Error('Group list is not loaded. Refresh the Admin page and try again.');
   const refs=nums.map((_,i)=>db.collection('coupons').doc(gid+'_'+month+'_'+(i+1)));
