@@ -115,14 +115,14 @@ $("forgotPasswordToggle").onclick=()=>{
  panel.classList.toggle("hidden");
  if(!panel.classList.contains("hidden")){
   const entered=$("loginId").value.trim();
-  if(/^\\d{10}$/.test(entered))$("resetPhone").value=entered;
+  if(/^\d{10}$/.test(entered))$("resetPhone").value=entered;
   $("resetMsg").textContent="";
   $("resetPhone").focus();
  }
 };
 $("submitPasswordReset").onclick=async()=>{
  const b=$("submitPasswordReset"),phone=$("resetPhone").value.trim();
- if(!/^\\d{10}$/.test(phone)){$("resetMsg").textContent="Enter your registered 10-digit mobile number.";return;}
+ if(!/^\d{10}$/.test(phone)){$("resetMsg").textContent="Enter your registered 10-digit mobile number.";return;}
  b.disabled=true;b.textContent="Sending…";$("resetMsg").textContent="Submitting your request…";
  try{
   await functions.httpsCallable("requestPasswordReset")({phone});
