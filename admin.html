@@ -278,10 +278,7 @@ async function shareReceiptWhatsApp(p){
  }catch(e){if(e&&e.name==='AbortError')return;alert('Receipt image share nahi ho payi: '+(e.message||e));}
 }
 
-function printReceipt(p){const w=window.open('','_blank');if(!w){alert('Please allow pop-ups to print the receipt.');return;}w.document.write('<!doctype html><html><head><title>Payment Receipt</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{padding:18px;font-family:Arial}button{padding:10px 18px;background:#c69b49;border:0;border-radius:8px;font-weight:bold}@media print{button{display:none}}</style></head><body>'+receiptMarkup(p)+'<p style="text-align:center"><button onclick="window.print()">Print / Save as PDF</button></p><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(err=>console.error("App setup:",err)));}<\/script>
-
-
-</body></html>');w.document.close();}
+function printReceipt(p){const w=window.open('','_blank');if(!w){alert('Please allow pop-ups to print the receipt.');return;}w.document.write('<!doctype html><html><head><title>Payment Receipt</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{padding:18px;font-family:Arial}button{padding:10px 18px;background:#c69b49;border:0;border-radius:8px;font-weight:bold}@media print{button{display:none}}</style></head><body>'+receiptMarkup(p)+'<p style="text-align:center"><button onclick="window.print()">Print / Save as PDF</button></p><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(err=>console.error("App setup:",err)));}<\/script></body></html>');w.document.close();}
 function quickProfileMarkup(m){if(!m.memberships.length)return '<details style="margin-top:10px"><summary style="cursor:pointer;color:#245b83;font-weight:bold">Quick Member Profile</summary><p class="muted">This member is currently unassigned to a Group.</p><p><b>Genuine paid:</b> '+money(m.paid)+' • <b>Test paid (excluded):</b> '+money(m.testPaid||0)+'</p></details>';const blocks=m.memberships.map(a=>{const g=groups.find(x=>x.id===a.groupId)||{},start=g.schemeStartMonth||'9999-99',through=dueThroughMonth(new Date(),g),months=monthKeysBetween(start,through).slice(0,20),due=currentMonthlyDue(a),paidMonths=months.filter(month=>{const md=monthlyDueForMonth(a,month);return md>0&&genuinePaymentMonthAmount(reportPayments,p=>p.memberUid===m.uid&&p.groupId===a.groupId,month,a)>=md;}),pendingMonths=months.filter(month=>{const md=monthlyDueForMonth(a,month);return md>0&&genuinePaymentMonthAmount(reportPayments,p=>p.memberUid===m.uid&&p.groupId===a.groupId,month,a)<md;}),pendingLabels=pendingMonths.map(month=>{const md=monthlyDueForMonth(a,month),paid=genuinePaymentMonthAmount(reportPayments,p=>p.memberUid===m.uid&&p.groupId===a.groupId,month,a);return month+' (Balance '+money(Math.max(0,md-paid))+')';});return '<div style="padding:10px;margin:8px 0;border:1px solid #eadfca;border-radius:9px"><b>'+esc(a.groupName||a.groupId)+'</b><br>Member ID: '+esc(a.memberId||m.memberId||'—')+' • Shares: '+Number(a.shares||1)+'<br>Monthly due: '+money(due)+'<br>Genuine paid: '+money(a.paid)+' • Pending: '+money(a.pending)+'<br>Paid months: '+paidMonths.length+' / '+months.length+'<br><b>Pending months:</b> '+(pendingLabels.length?pendingLabels.map(esc).join(', '):'None')+'</div>';}).join('');return '<details style="margin-top:10px"><summary style="cursor:pointer;color:#245b83;font-weight:bold">Quick Member Profile</summary><div style="padding:10px 0">'+blocks+'<p><b>Total genuine paid:</b> '+money(m.paid)+' • <b>Test paid (excluded):</b> '+money(m.testPaid||0)+'</p></div></details>';}
 function renderMembers(){
  const q=$('memberSearch').value.trim().toLowerCase(),filter=$('memberGroupFilter')?.value||'all',root=$('members');
@@ -829,7 +826,7 @@ async function applyDrawShareExemption(drawRef,draw){const info=await locateLuck
 async function syncPublishedDrawExemptions(){const snap=await db.collection('drawwinners').get();let applied=0,skipped=0;for(const d of snap.docs){const x=d.data();if(x.shareExemptionApplied===true){skipped++;continue;}if(!x.groupId||!x.month||!x.luckyNumber){skipped++;continue;}try{await applyDrawShareExemption(d.ref,x);applied++;}catch(e){console.warn('Could not apply published draw share exemption',d.id,e.message);skipped++;}}return{applied,skipped};}
 $('publishDraw').onclick=async()=>{try{const gid=$('drawGroup').value,month=$('drawMonth').value,n=String($('drawLucky').value||'').trim();if(!gid||!month||!n)throw Error('Select Group, month and Lucky Number.');const info=await locateLuckyMembership(gid,n),g=groups.find(x=>x.id===gid),ref=db.collection('drawwinners').doc(gid+'_'+month);if((info.membership.shareExemptions||{})[n])throw Error('This Lucky Number has already won and its share is already exempt.');if((await ref.get()).exists)throw Error('Draw already exists for this Group and month.');const draw={groupId:gid,groupName:g.name||gid,month,luckyNumber:n,winnerUid:info.uid,winnerName:info.profile.name||info.profile.memberName||info.profile.fullName||'Member',memberId:info.membership.memberId||info.profile.memberId||'',prize:'Gold worth ₹60,000',publishedAt:firebase.firestore.FieldValue.serverTimestamp(),publishedBy:auth.currentUser.uid};await ref.set(draw);const applied=await applyDrawShareExemption(ref,draw);msg('dmsg','Winner published: '+applied.winnerName+' • Lucky '+n+' • This share stops from '+monthName(applied.effectiveFromMonth)+'.');await loadPublishedDrawResults();await loadAdminReports();}catch(e){msg('dmsg',e.message);}};
 $('checkDrawResult').onclick=async()=>{try{const gid=$('checkDrawGroup').value,month=$('checkDrawMonth').value,lucky=String($('checkDrawLucky').value||'').trim();if(!gid||!month||!lucky)throw Error('Select Group, month and enter Lucky Number.');msg('checkDrawMsg','Checking published result…');const snap=await db.collection('drawwinners').doc(gid+'_'+month).get();if(!snap.exists){msg('checkDrawMsg','No Lucky Draw result has been published for this Group and month.');return;}const d=snap.data(),winner=String(d.luckyNumber||'').trim(),same=winner===lucky;msg('checkDrawMsg',(same?'YES — Lucky Number '+lucky+' IS THE PUBLISHED WINNER. ':'NO — Lucky Number '+lucky+' is NOT the published winner. ')+'Published number: '+(winner||'Not recorded')+' • Winner: '+(d.winnerName||'Name not recorded')+' • Member ID: '+(d.memberId||'Not recorded')+' • Prize: '+(d.prize||'—'));}catch(e){msg('checkDrawMsg',e.message);}};
-$('publishCoupons').type='button';$('publishCoupons').onclick=async()=>{const button=$('publishCoupons');button.disabled=true;try{msg('cmsg','Checking Group, month and Lucky Numbers…');const gid=$('couponGroup').value,month=$('couponMonth').value,nums=$('couponNums').value.split(',').map(x=>x.trim()).filter(Boolean);if(!gid||!month||nums.length!==4||new Set(nums).size!==4||nums.some(x=>!/^[0-9]+$/.test(x)))throw Error('Enter one Group, month and exactly four different numeric Lucky Numbers.');const g=groups.find(x=>x.id===gid);if(!g)throw Error('Selected Group could not be loaded. Refresh the admin page and try again.');const refs=nums.map((_,i)=>db.collection('coupons').doc(gid+'_'+month+'_'+(i+1)));msg('cmsg','Checking whether coupons already exist…');const existing=await Promise.all(refs.map(r=>r.get()));if(existing.some(x=>x.exists))throw Error('Coupons already exist for this Group and month. Refresh Published Coupons before trying again.');const members=[];for(let i=0;i<nums.length;i++){msg('cmsg','Finding Lucky Number '+nums[i]+' ('+(i+1)+'/4)…');members.push(await memberForLucky(gid,nums[i]));}msg('cmsg','All four members found. Publishing coupons…');const batch=db.batch();for(let i=0;i<4;i++){const m=members[i];batch.set(refs[i],{groupId:gid,groupName:g.name||gid,month,couponNo:i+1,luckyNumber:nums[i],memberUid:m.uid,memberName:m.name||m.memberName||m.fullName||'',memberId:m.memberId||'',amount:500,publishedAt:firebase.firestore.FieldValue.serverTimestamp(),publishedBy:auth.currentUser.uid});}await batch.commit();msg('cmsg','SUCCESS: Four ₹500 coupons published for '+(g.name||gid)+' — Lucky Numbers '+nums.join(', ')+'.');}catch(e){console.error('Publish coupons failed:',e);msg('cmsg','Could not publish coupons: '+(e.message||String(e)));}finally{button.disabled=false;}};
+$('publishCoupons').onclick=async()=>{try{const gid=$('couponGroup').value,month=$('couponMonth').value,nums=$('couponNums').value.split(',').map(x=>x.trim());if(!gid||!month||nums.length!==4||new Set(nums).size!==4||nums.some(x=>!/^[0-9]+$/.test(x)))throw Error('Enter Group, month and four unique Lucky Numbers.');const g=groups.find(x=>x.id===gid),batch=db.batch();for(let i=0;i<4;i++){const m=await memberForLucky(gid,nums[i]),r=db.collection('coupons').doc(gid+'_'+month+'_'+(i+1));if((await r.get()).exists)throw Error('Coupons already published for this Group and month.');batch.set(r,{groupId:gid,groupName:g.name||gid,month,couponNo:i+1,luckyNumber:nums[i],memberUid:m.uid,memberName:m.name||'',memberId:m.memberId||'',amount:500,publishedAt:firebase.firestore.FieldValue.serverTimestamp(),publishedBy:auth.currentUser.uid});}await batch.commit();msg('cmsg','Four coupons published.');}catch(e){msg('cmsg',e.message);}};
 $('migrate').onclick=async()=>{try{if(!confirm('Migrate old single-Group profiles into one-share memberships? Existing membership documents will not be overwritten.'))return;const s=await db.collection('users').get();let made=0,skip=0;for(const d of s.docs){const m=d.data();if(m.role!=='member'||!m.groupId||m.luckyNumber==null){skip++;continue;}const r=d.ref.collection('memberships').doc(m.groupId),old=await r.get();if(old.exists){skip++;continue;}const g=await db.collection('groups').doc(m.groupId).get();await r.set({groupId:m.groupId,groupName:g.exists?(g.data().name||m.groupId):m.groupId,shares:1,luckyNumbers:[String(m.luckyNumber)],status:'active',assignedAt:m.assignedAt||firebase.firestore.FieldValue.serverTimestamp(),assignedBy:ADMIN_UID,migratedFromLegacy:true});made++;}msg('migmsg','Migration complete. Created '+made+' membership(s); skipped '+skip+'. No old records deleted.');}catch(e){msg('migmsg','Migration error: '+e.message);}};
 function adminReferralReward(n){return n>=5?2000+(n-5)*500:n===4?1500:n===3?1000:n===2?500:0;}
 async function loadReferralAdmin(){const root=$('adminReferralList');root.textContent='Loading referrals…';try{const snap=await db.collection('referrals').get();const docs=snap.docs.map(d=>({id:d.id,...d.data()}));const grouped={};docs.forEach(x=>(grouped[x.referrerUid]??=[]).push(x));let html='';for(const [uid,list] of Object.entries(grouped)){const owner=await db.collection('users').doc(uid).get();const name=owner.exists?(owner.data().name||'Member'):'Member';const kittyCount=list.filter(x=>['approved','paid'].includes(x.status)).length,kittyTotal=adminReferralReward(kittyCount),invTotal=list.filter(x=>['approved','paid'].includes(x.investmentRewardStatus)).reduce((n,x)=>n+Number(x.investmentRewardAmount||0),0);html+='<div class="row" style="padding:14px;background:#fbf8f1;border-radius:10px;margin:10px 0"><b>'+esc(name)+'</b> • '+esc(uid)+'<br>Gold Kitty eligible: <b>'+money(kittyTotal)+'</b> • Investment eligible: <b>'+money(invTotal)+'</b>';list.forEach(x=>{html+='<div style="border-top:1px solid #e4d8c4;padding:10px 0;margin-top:8px"><b>'+esc(x.referredName||'New member')+'</b> • '+esc(x.referredPhone||'')+'<br>Gold Kitty: <b>'+esc(x.status||'pending')+'</b>'+(x.investmentRewardStatus?'<br>Investment Plan: <b>'+esc(x.investmentRewardStatus)+'</b> • '+money(x.investmentRewardAmount):'<br>Investment Plan: Not qualified yet')+'<br><span class="muted">New account UID: '+esc(x.referredUid||x.id)+'</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+(x.status==='approved'?'<button type="button" data-ref-action="kitty-paid" data-ref-id="'+esc(x.id)+'" style="width:auto;background:#287348;color:white">Mark Kitty Reward Paid</button>':'')+(x.investmentRewardStatus==='approved'?'<button type="button" data-ref-action="investment-paid" data-ref-id="'+esc(x.id)+'" style="width:auto;background:#287348;color:white">Mark Investment Reward Paid</button>':'')+'</div></div>';});html+='</div>';}root.innerHTML=html||'No referral records yet.';$('refAdminMsg').textContent='Loaded '+docs.length+' referral record(s). Rewards qualify separately after first genuine installment in each scheme.';}catch(e){root.textContent='Unable to load referrals: '+e.message;}}
@@ -859,75 +856,4 @@ $('logout').onclick=async()=>{await auth.signOut();location.href='index.html';};
  document.querySelectorAll('[data-home]').forEach(b=>b.addEventListener('click',showHome));
  window.addEventListener('popstate',showHome);
 })();
-</script><script>
-(function(){
- const button=document.getElementById('publishCoupons');
- if(!button)return;
- button.onclick=null;
- button.addEventListener('click',async function(){
-  const status=document.getElementById('cmsg');
-  const groupEl=document.getElementById('couponGroup');
-  const monthEl=document.getElementById('couponMonth');
-  const numsEl=document.getElementById('couponNums');
-  const say=t=>{if(status)status.textContent=t;};
-  const oldText=button.textContent;
-  button.disabled=true;button.textContent='Please wait…';
-  try{
-   say('Starting coupon publishing…');
-   const app=firebase.app(),auth=app.auth(),db=app.firestore(),user=auth.currentUser;
-   if(!user)throw new Error('Admin session not ready. Refresh the page and sign in again.');
-   if(user.uid!=='XfGHOAvHmgaJiMgZcf989LoMQE22')throw new Error('Only the authorized Admin can publish coupons.');
-   const gid=groupEl.value,month=monthEl.value;
-   const nums=numsEl.value.split(',').map(x=>x.trim()).filter(Boolean);
-   if(!gid||!month)throw new Error('Select a Group and month.');
-   if(nums.length!==4||new Set(nums).size!==4||nums.some(x=>!/^\\d+$/.test(x)))throw new Error('Enter exactly four different numeric Lucky Numbers, separated by commas.');
-   const groupSnap=await db.collection('groups').doc(gid).get();
-   if(!groupSnap.exists)throw new Error('Selected Group was not found. Refresh the Admin page.');
-   const group=groupSnap.data()||{},members=[];
-   const [usersSnap,offlineSnap]=await Promise.all([db.collection('users').get(),db.collection('offlineMembers').get()]);
-   for(const lucky of nums){
-    say('Checking Lucky Number '+lucky+'…');
-    const matches=[];
-    for(const owner of usersSnap.docs){
-     const profile=owner.data()||{};
-     if(profile.role!=='member')continue;
-     const m=await owner.ref.collection('memberships').doc(gid).get();
-     if(m.exists){
-      const membership=m.data()||[],list=Array.isArray(membership.luckyNumbers)?membership.luckyNumbers:[];
-      if(list.map(x=>String(x).trim()).includes(lucky))matches.push({uid:owner.id,profile,membership});
-     }
-    }
-    for(const owner of offlineSnap.docs){
-     const profile=owner.data()||{};
-     if(profile.status==='linked')continue;
-     const m=await owner.ref.collection('memberships').doc(gid).get();
-     let membership=m.exists?(m.data()||{}):null;
-     if(!membership&&String(profile.groupId||'')===gid)membership={...profile,luckyNumbers:profile.luckyNumbers||[]};
-     const list=Array.isArray(membership?.luckyNumbers)?membership.luckyNumbers:[];
-     if(membership&&list.map(x=>String(x).trim()).includes(lucky))matches.push({uid:'offline:'+owner.id,profile,membership});
-    }
-    if(matches.length===0)throw new Error('Lucky Number '+lucky+' is not assigned to a member in this Group.');
-    if(matches.length>1)throw new Error('Lucky Number '+lucky+' is assigned to more than one member in this Group.');
-    members.push({...matches[0],lucky});
-   }
-   const refs=nums.map((_,i)=>db.collection('coupons').doc(gid+'_'+month+'_'+(i+1)));
-   const existing=await Promise.all(refs.map(r=>r.get()));
-   if(existing.some(x=>x.exists))throw new Error('Coupons already exist for this Group and month. Refresh Published Results; do not publish duplicates.');
-   say('All four members verified. Saving coupons…');
-   const batch=db.batch();
-   members.forEach((m,i)=>batch.set(refs[i],{
-    groupId:gid,groupName:group.name||gid,month,couponNo:i+1,luckyNumber:m.lucky,
-    memberUid:m.uid,memberName:m.profile.name||m.profile.memberName||m.profile.fullName||'',
-    memberId:m.membership.memberId||m.profile.memberId||'',amount:500,
-    publishedAt:firebase.firestore.FieldValue.serverTimestamp(),publishedBy:user.uid
-   }));
-   await batch.commit();
-   say('SUCCESS: Four ₹500 coupons published for '+(group.name||gid)+'.');
-  }catch(err){
-   console.error('Coupon publish failed:',err);
-   say('Coupon publish failed: '+(err.code?err.code+' — ':'')+(err.message||String(err)));
-  }finally{button.disabled=false;button.textContent=oldText;}
- });
-})();
-</script>
-</body></html>
+</script></body></html>
