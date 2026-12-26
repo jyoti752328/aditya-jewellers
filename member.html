@@ -113,15 +113,67 @@ footer{text-align:center;padding:20px;background:#35101b;color:#f1d58e}
  .pay-now-banner button{width:100%}
 }
 .detail-page[hidden],#memberMenu[hidden]{display:none}
+ 
+/* Mobile-app inspired member portal shell */
+body{padding-bottom:76px;background:#fbf7f1}
+.app-header{position:sticky;top:0;z-index:100;background:#35101b;color:#f1d58e;padding:12px 16px;box-shadow:0 3px 14px #35101b20}
+.app-top{max-width:1000px;margin:auto;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:10px}
+.brand{text-align:center}.brand h2{font-size:18px;letter-spacing:.7px;margin:0;color:#f1d58e}.brand div{font-size:10px;letter-spacing:2px;color:#ead7ad;margin-top:3px}
+.icon-button{width:42px;height:42px;padding:0;border-radius:13px;background:#f1d58e;color:#35101b;font-size:22px}
+.reminder-button{font-size:17px}
+.wrap{max-width:1000px;margin:14px auto 28px;padding:0 13px}
+.welcome{background:linear-gradient(135deg,#35101b,#70243a);color:#fff1c8;border:0;padding:20px;border-radius:20px;box-shadow:0 9px 24px #35101b20}
+.welcome .muted{color:#ead7ad}.welcome h2{color:#f1d58e;margin:7px 0 14px;font-size:23px}.welcome .row{border-color:#ffffff25}.welcome .row b{color:#fff}
+.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}
+.stat{padding:14px 11px;border-radius:15px;box-shadow:0 4px 15px #35101b0b}
+.stat small{font-size:11px}.stat strong{font-size:19px;overflow-wrap:anywhere}
+.member-menu{border:0;background:transparent;box-shadow:none;padding:10px 0;margin:14px 0}
+.member-menu h3{font-size:19px}.menu-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.menu-tile{min-height:116px;padding:14px;border-radius:16px;box-shadow:0 5px 16px #35101b0b}
+.menu-icon{font-size:24px}.menu-tile b{font-size:14px}.menu-tile small{font-size:11px}
+.pay-now-banner{margin:12px 0;padding:18px;border-radius:18px}
+.card,.detail-page{border-radius:17px;box-shadow:0 5px 18px #35101b0b}
+.drawer-shade{position:fixed;inset:0;background:#17091088;z-index:199}
+.member-drawer{position:fixed;z-index:200;inset:0 auto 0 0;width:min(86vw,340px);background:#fff;box-shadow:12px 0 35px #0002;transform:translateX(-105%);transition:transform .22s ease;display:flex;flex-direction:column;padding:0 0 16px;overflow-y:auto}
+.member-drawer.open{transform:translateX(0)}
+.drawer-brand{background:linear-gradient(135deg,#f5d77f,#ffe9a7);padding:30px 20px;display:flex;align-items:center;gap:13px;color:#49351f;margin-bottom:12px}
+.drawer-mark{width:54px;height:54px;border-radius:50%;background:#35101b;color:#f1d58e;display:grid;place-items:center;font-weight:bold;font-size:20px}
+.drawer-brand b,.drawer-brand small{display:block}.drawer-brand small{font-size:10px;letter-spacing:1.5px;margin-top:4px}
+.drawer-link{display:flex;align-items:center;gap:15px;padding:14px 22px;border:0;border-radius:0;background:#fff;color:#51463c;text-decoration:none;font-size:15px;font-weight:600;text-align:left}
+.drawer-link:active{background:#fbf4e7}.drawer-link span{display:inline-block}
+.drawer-spacer{flex:1;min-height:20px}
+.drawer-logout{margin:10px 18px 0;background:#f7edda;color:#65451f;text-align:left}
+.member-bottom-nav{position:fixed;z-index:150;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid #eadbbd;padding:7px 4px calc(7px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #35101b0c}
+.member-bottom-nav button{background:transparent;color:#938779;border-radius:10px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.member-bottom-nav button span{font-size:22px;line-height:1.2}.member-bottom-nav button small{font-size:10px}
+.member-bottom-nav button.active{color:#b58b37;background:#fbf5e8}
+footer{padding:18px 20px 90px}
+@media(max-width:520px){.top{align-items:center;flex-direction:row}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.stat strong{font-size:16px}.menu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.menu-tile{min-height:112px}.pay-now-banner{flex-direction:column;align-items:stretch}.pay-now-banner button{width:100%}}
+
 </style>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#35101b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Aditya Jewellers"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="icons/aditya-icon.svg"></head>
 <body>
-<header>
- <div class="top">
-  <div><h2>ADITYA JEWELLERS</h2><div class="muted" style="color:#ead7ad">MEMBER ACCOUNT PORTAL</div></div>
-  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button id="reminderBell" type="button" style="background:#f1d58e;color:#35101b">🔔 <span id="reminderCount">0</span></button><button id="logout">Logout</button></div>
+<header class="app-header">
+ <div class="app-top">
+  <button id="memberMenuOpen" class="icon-button" type="button" aria-label="Open menu">☰</button>
+  <div class="brand"><h2>ADITYA JEWELLERS</h2><div>MEMBER ACCOUNT</div></div>
+  <button id="reminderBell" class="icon-button reminder-button" type="button" aria-label="Notifications">🔔 <span id="reminderCount">0</span></button>
  </div>
 </header>
+<div id="memberDrawerShade" class="drawer-shade" hidden></div>
+<aside id="memberDrawer" class="member-drawer" aria-label="Member menu" aria-hidden="true">
+ <div class="drawer-brand"><div class="drawer-mark">AJ</div><div><b>ADITYA JEWELLERS</b><small>MEMBER ACCOUNT</small></div></div>
+ <button type="button" data-member-page="home" class="drawer-link">⌂ <span>Home</span></button>
+ <button type="button" data-member-page="page-groups" class="drawer-link">♢ <span>My Profile & Membership</span></button>
+ <button type="button" data-member-page="page-dues" class="drawer-link">▤ <span>Gold Kitty Details</span></button>
+ <button type="button" data-member-page="page-payments" class="drawer-link">▧ <span>Payment History & Receipts</span></button>
+ <button type="button" data-member-page="page-calendar" class="drawer-link">♧ <span>Lucky Draw & Numbers</span></button>
+ <button type="button" data-member-page="page-coupons" class="drawer-link">◇ <span>Monthly Coupons</span></button>
+ <button type="button" data-member-page="page-referrals" class="drawer-link">♡ <span>Refer & Earn</span></button>
+ <a class="drawer-link" href="investment-plan.html">＋ <span>Investment Gold Plan</span></a>
+ <a class="drawer-link" href="index.html#support">☎ <span>Contact Support</span></a>
+ <div class="drawer-spacer"></div><button id="logout" class="drawer-logout" type="button">↪ <span>Log Out</span></button>
+</aside>
 
 <main class="wrap">
 <section class="welcome">
@@ -203,6 +255,12 @@ footer{text-align:center;padding:20px;background:#35101b;color:#f1d58e}
  </div>
 </div>
 <footer>ADITYA JEWELLERS • DELHI</footer>
+<nav class="member-bottom-nav" aria-label="Member navigation">
+ <button type="button" data-member-page="home" class="active"><span>⌂</span><small>Home</small></button>
+ <button type="button" data-member-page="page-dues"><span>♢</span><small>Gold Kitty</small></button>
+ <button type="button" data-member-page="page-payments"><span>▤</span><small>Receipts</small></button>
+ <button type="button" data-member-page="page-groups"><span>♙</span><small>Profile</small></button>
+</nav>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -253,6 +311,37 @@ function setupMemberPages(){
  });
 }
 setupMemberPages();
+
+function closeMemberDrawer(){
+ $('memberDrawer').classList.remove('open');
+ $('memberDrawer').setAttribute('aria-hidden','true');
+ $('memberDrawerShade').hidden=true;
+}
+function openMemberDrawer(){
+ $('memberDrawer').classList.add('open');
+ $('memberDrawer').setAttribute('aria-hidden','false');
+ $('memberDrawerShade').hidden=false;
+}
+$('memberMenuOpen').addEventListener('click',openMemberDrawer);
+$('memberDrawerShade').addEventListener('click',closeMemberDrawer);
+function showMemberHome(){
+ document.querySelectorAll('.detail-page').forEach(p=>p.hidden=true);
+ $('memberMenu').hidden=false;
+ closeMemberDrawer();
+ document.querySelectorAll('[data-member-page]').forEach(b=>b.classList.toggle('active',b.dataset.memberPage==='home'));
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('[data-member-page]').forEach(b=>b.addEventListener('click',()=>{
+ const id=b.dataset.memberPage;
+ closeMemberDrawer();
+ if(id==='home'){showMemberHome();return;}
+ document.querySelectorAll('.detail-page').forEach(p=>p.hidden=true);
+ $('memberMenu').hidden=true;
+ const page=$(id);if(page)page.hidden=false;
+ document.querySelectorAll('.member-bottom-nav [data-member-page]').forEach(x=>x.classList.toggle('active',x.dataset.memberPage===id));
+ window.scrollTo({top:0,behavior:'smooth'});
+}));
+
 
 /* PAY NOW: open the secure Group payment page directly */
 $('payNowTop').addEventListener('click',()=>{
