@@ -142,7 +142,8 @@ body{padding-bottom:76px;background:#fbf7f1}
 .drawer-link{display:flex;align-items:center;gap:15px;padding:14px 22px;border:0;border-radius:0;background:#fff;color:#51463c;text-decoration:none;font-size:15px;font-weight:600;text-align:left}
 .drawer-link:active{background:#fbf4e7}.drawer-link span{display:inline-block}
 .drawer-spacer{flex:1;min-height:20px}
-.drawer-logout{margin:10px 18px 0;background:#f7edda;color:#65451f;text-align:left}
+.drawer-logout{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:12px;flex-shrink:0;width:calc(100% - 36px);min-height:54px;margin:auto 18px 12px;padding:14px 18px;background:#f3dfb5;color:#4b2d16;text-align:left;border:1px solid #d8bd80;border-radius:12px;font-size:15px;font-weight:700;box-shadow:0 -5px 14px #35101b12}
+.drawer-logout span{display:inline-block}
 .member-bottom-nav{position:fixed;z-index:150;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid #eadbbd;padding:7px 4px calc(7px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #35101b0c}
 .member-bottom-nav button{background:transparent;color:#938779;border-radius:10px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .member-bottom-nav button span{font-size:22px;line-height:1.2}.member-bottom-nav button small{font-size:10px}
