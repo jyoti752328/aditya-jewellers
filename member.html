@@ -422,49 +422,83 @@ auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(()=>auth.onAuthSt
 let myReferralUrl='';
 function referralReward(n){return n>=5?2000+(n-5)*500:n===4?1500:n===3?1000:n===2?500:0;}
 async function loadMyReferrals(u,m){
- const code=u.uid;myReferralUrl=location.origin+location.pathname.replace(/member\\.html$/,'index.html')+'?ref='+encodeURIComponent(code);
+ const code=u.uid;
+ myReferralUrl=location.origin+location.pathname.replace(/member\\.html$/,'index.html')+'?ref='+encodeURIComponent(code);
  $('myReferralLink').textContent=myReferralUrl;
  $('copyReferralLink').onclick=async()=>{try{await navigator.clipboard.writeText(myReferralUrl);$('copyReferralLink').textContent='Copied!';}catch(e){$('myReferralLink').textContent=myReferralUrl+' (Select and copy this link)';}};
  $('shareReferralLink').onclick=()=>{const text='Join Aditya Jewellers! Register using my referral link: '+myReferralUrl;location.href='https://wa.me/?text='+encodeURIComponent(text);};
+
+ // Referral code publishing is helpful but must not block the wallet/history screens.
  try{
   await db.collection('referralCodes').doc(code).set({ownerUid:u.uid,ownerName:m.name||'Member',ownerPhone:m.phone||'',updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+ }catch(e){console.warn('Referral code could not be refreshed:',e);}
+
+ let docs=[];
+ let referralLoadError='';
+ try{
   const snap=await db.collection('referrals').where('referrerUid','==',u.uid).get();
-  const docs=snap.docs.map(d=>({id:d.id,...d.data()}));
-  const kittyApproved=docs.filter(x=>x.status==='approved'||x.status==='paid').length;
-  const kittyPending=docs.filter(x=>x.status==='pending').length;
-  const kittyPaid=docs.filter(x=>x.status==='paid').length;
-  const kittyTotal=referralReward(kittyApproved);
-  const legacyKittyPaid=kittyApproved>0&&kittyPaid===kittyApproved?kittyTotal:0;
-  const investmentTotal=docs.filter(x=>['approved','paid'].includes(x.investmentRewardStatus)).reduce((n,x)=>n+Number(x.investmentRewardAmount||0),0);
-  const legacyInvestmentPaid=docs.filter(x=>x.investmentRewardStatus==='paid').reduce((n,x)=>n+Number(x.investmentRewardAmount||0),0);
-  const total=kittyTotal+investmentTotal;
+  docs=snap.docs.map(d=>({id:d.id,...d.data()}));
+ }catch(e){
+  referralLoadError=e.message||String(e);
+  console.error('Referral history query failed:',e);
+ }
+
+ const kittyApproved=docs.filter(x=>x.status==='approved'||x.status==='paid').length;
+ const kittyPending=docs.filter(x=>x.status==='pending').length;
+ const kittyPaid=docs.filter(x=>x.status==='paid').length;
+ const kittyTotal=referralReward(kittyApproved);
+ const legacyKittyPaid=kittyApproved>0&&kittyPaid===kittyApproved?kittyTotal:0;
+ const investmentTotal=docs.filter(x=>['approved','paid'].includes(x.investmentRewardStatus)).reduce((n,x)=>n+Number(x.investmentRewardAmount||0),0);
+ const legacyInvestmentPaid=docs.filter(x=>x.investmentRewardStatus==='paid').reduce((n,x)=>n+Number(x.investmentRewardAmount||0),0);
+ const total=kittyTotal+investmentTotal;
+
+ let withdrawals=[];
+ let withdrawalLoadError='';
+ try{
   const wdSnap=await db.collection('referralWithdrawals').where('ownerUid','==',u.uid).get();
-  const withdrawals=wdSnap.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>((y.createdAt&&y.createdAt.toMillis?y.createdAt.toMillis():0)-(x.createdAt&&x.createdAt.toMillis?x.createdAt.toMillis():0)));
-  const withdrawn=withdrawals.filter(x=>x.status==='paid').reduce((n,x)=>n+Number(x.amount||0),0);
-  const reserved=withdrawals.filter(x=>x.status==='pending'||x.status==='approved').reduce((n,x)=>n+Number(x.amount||0),0);
-  const paidTotal=legacyKittyPaid+legacyInvestmentPaid+withdrawn;
-  const available=Math.max(0,total-paidTotal-reserved);
-  $('refApproved').textContent=kittyApproved;$('refPending').textContent=kittyPending;
-  $('refTotal').textContent=money(total);$('refPaid').textContent=money(paidTotal);
-  $('refBalance').textContent=money(available);
-  $('referralWithdrawals').innerHTML=withdrawals.length?withdrawals.map(x=>'<div class="item"><b>'+money(x.amount)+'</b> • '+esc(x.status||'pending')+'<br><span class="muted">'+esc(x.upiId||'')+' • '+esc(x.createdAt&&x.createdAt.toDate?x.createdAt.toDate().toLocaleDateString('en-IN'):'Recently')+'</span>'+(x.paymentReference?'<br>Payment reference: '+esc(x.paymentReference):'')+(x.adminNote?'<br>'+esc(x.adminNote):'')+'</div>').join(''):'No withdrawal requests yet.';
-  $('refWithdrawMsg').textContent='Available to request: '+money(available)+'. Pending requests are reserved until Admin processes them.';
-  $('requestReferralWithdrawal').onclick=async()=>{
-   const button=$('requestReferralWithdrawal'),amount=Number($('refWithdrawAmount').value),upi=String($('refWithdrawUpi').value||'').trim();
-   if(!Number.isFinite(amount)||amount<=0||!Number.isInteger(amount)){ $('refWithdrawMsg').textContent='Enter a valid whole-number amount.';return;}
-   if(!/^[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9.-]{1,}$/.test(upi)){ $('refWithdrawMsg').textContent='Enter a valid UPI ID.';return;}
-   if(amount>available){$('refWithdrawMsg').textContent='Requested amount is higher than your available balance.';return;}
-   if(!confirm('Submit withdrawal request for '+money(amount)+' to '+upi+'?'))return;
-   button.disabled=true;button.textContent='Submitting…';
-   try{
-    await db.collection('referralWithdrawals').add({ownerUid:u.uid,ownerName:m.name||'Member',ownerPhone:m.phone||'',amount,upiId:upi,status:'pending',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-    $('refWithdrawAmount').value='';$('refWithdrawMsg').textContent='Withdrawal request submitted. Admin will review and process it.';
-    await loadMyReferrals(u,m);
-   }catch(err){$('refWithdrawMsg').textContent='Request failed: '+(err.message||String(err));}
-   finally{button.disabled=false;button.textContent='Request Withdrawal';}
-  };
-  $('referralHistory').innerHTML=docs.length?docs.map(x=>'<div class="item"><b>'+esc(x.referredName||'New member')+'</b><br><span class="muted">'+esc(x.referredPhone||'')+' • '+esc(x.createdAt&&x.createdAt.toDate?x.createdAt.toDate().toLocaleDateString('en-IN'):'Recently')+'</span><br>Gold Kitty: <b>'+esc(x.status||'pending')+'</b><br>Investment Plan: <b>'+esc(x.investmentRewardStatus||'Not joined / pending')+'</b>'+(Number(x.investmentRewardAmount||0)?' • Reward '+money(x.investmentRewardAmount):'')+'</div>').join(''):'No referrals yet. Share your link to get started.';
- }catch(e){$('referralHistory').textContent='Referral details could not load. Please refresh or contact Admin.';$('refWithdrawMsg').textContent='Wallet could not be loaded; please refresh before requesting a withdrawal.';}
+  withdrawals=wdSnap.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>((y.createdAt&&y.createdAt.toMillis?y.createdAt.toMillis():0)-(x.createdAt&&x.createdAt.toMillis?x.createdAt.toMillis():0)));
+ }catch(e){
+  withdrawalLoadError=e.message||String(e);
+  console.error('Referral withdrawal query failed:',e);
+ }
+
+ const withdrawn=withdrawals.filter(x=>x.status==='paid').reduce((n,x)=>n+Number(x.amount||0),0);
+ const reserved=withdrawals.filter(x=>x.status==='pending'||x.status==='approved').reduce((n,x)=>n+Number(x.amount||0),0);
+ const paidTotal=legacyKittyPaid+legacyInvestmentPaid+withdrawn;
+ const available=Math.max(0,total-paidTotal-reserved);
+ $('refApproved').textContent=kittyApproved;
+ $('refPending').textContent=kittyPending;
+ $('refTotal').textContent=money(total);
+ $('refPaid').textContent=money(paidTotal);
+ $('refBalance').textContent=money(available);
+
+ $('referralWithdrawals').innerHTML=withdrawalLoadError
+  ?'Withdrawal requests could not load: '+esc(withdrawalLoadError)
+  :(withdrawals.length?withdrawals.map(x=>'<div class="item"><b>'+money(x.amount)+'</b> • '+esc(x.status||'pending')+'<br><span class="muted">'+esc(x.upiId||'')+' • '+esc(x.createdAt&&x.createdAt.toDate?x.createdAt.toDate().toLocaleDateString('en-IN'):'Recently')+'</span>'+(x.paymentReference?'<br>Payment reference: '+esc(x.paymentReference):'')+(x.adminNote?'<br>'+esc(x.adminNote):'')+'</div>').join(''):'No withdrawal requests yet.');
+ $('referralHistory').innerHTML=referralLoadError
+  ?'Referral history could not load: '+esc(referralLoadError)
+  :(docs.length?docs.map(x=>'<div class="item"><b>'+esc(x.referredName||'New member')+'</b><br><span class="muted">'+esc(x.referredPhone||'')+' • '+esc(x.createdAt&&x.createdAt.toDate?x.createdAt.toDate().toLocaleDateString('en-IN'):'Recently')+'</span><br>Gold Kitty: <b>'+esc(x.status||'pending')+'</b><br>Investment Plan: <b>'+esc(x.investmentRewardStatus||'Not joined / pending')+'</b>'+(Number(x.investmentRewardAmount||0)?' • Reward '+money(x.investmentRewardAmount):'')+'</div>').join(''):'No referrals yet. Share your link to get started.');
+
+ $('refWithdrawMsg').textContent=withdrawalLoadError
+  ?'Wallet balance loaded from available referral records, but withdrawal history needs attention: '+withdrawalLoadError
+  :'Available to request: '+money(available)+'. Pending requests are reserved until Admin processes them.';
+
+ $('requestReferralWithdrawal').onclick=async()=>{
+  const button=$('requestReferralWithdrawal'),amount=Number($('refWithdrawAmount').value),upi=String($('refWithdrawUpi').value||'').trim();
+  if(referralLoadError||withdrawalLoadError){$('refWithdrawMsg').textContent='Please refresh the page or contact Admin before requesting a withdrawal; wallet records did not fully load.';return;}
+  if(!Number.isFinite(amount)||amount<=0||!Number.isInteger(amount)){$('refWithdrawMsg').textContent='Enter a valid whole-number amount.';return;}
+  if(!/^[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9.-]{1,}$/.test(upi)){$('refWithdrawMsg').textContent='Enter a valid UPI ID.';return;}
+  if(amount>available){$('refWithdrawMsg').textContent='Requested amount is higher than your available balance.';return;}
+  if(!confirm('Submit withdrawal request for '+money(amount)+' to '+upi+'?'))return;
+  button.disabled=true;button.textContent='Submitting…';
+  try{
+   await db.collection('referralWithdrawals').add({ownerUid:u.uid,ownerName:m.name||'Member',ownerPhone:m.phone||'',amount,upiId:upi,status:'pending',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   $('refWithdrawAmount').value='';
+   $('refWithdrawMsg').textContent='Withdrawal request submitted. Admin will review and process it.';
+   await loadMyReferrals(u,m);
+  }catch(err){$('refWithdrawMsg').textContent='Request failed: '+(err.message||String(err));}
+  finally{button.disabled=false;button.textContent='Request Withdrawal';}
+ };
 }
 function memberExemptedShares(a,month){const nums=new Set((a.luckyNumbers||[]).map(String));return Object.entries(a.shareExemptions||{}).filter(([n,x])=>nums.has(String(n))&&x&&x.effectiveFromMonth&&String(x.effectiveFromMonth)<=String(month)).length;}
 function memberPaymentAllocationsOf(p,membership){
