@@ -64,6 +64,19 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['ownerUid','ownerName','ownerPhone','updatedAt']);
       allow delete: if isAdmin();
     }
+    match /referralWithdrawals/{withdrawalId} {
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.amount <= 1000000
+        && request.resource.data.upiId is string
+        && request.resource.data.upiId.size() >= 3
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['ownerUid','ownerName','ownerPhone','amount','upiId','status','createdAt']);
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
     match /referrals/{referralId} {
       allow create: if signedIn() && referralId == request.auth.uid
         && request.resource.data.referredUid == request.auth.uid
